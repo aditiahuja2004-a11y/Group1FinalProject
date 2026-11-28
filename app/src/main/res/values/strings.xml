@@ -1,0 +1,47 @@
+<resources>
+    <string name="app_name">Nutrilicious</string>
+    <string name="line">One Step Towards a Healthy Lifestyle</string>
+    <string name="starting">Get Started</string>
+    <string name="logo">Logo</string>
+    <string name="username">Username:</string>
+    <string name="enter_username">Enter Username</string>
+    <string name="password">Password:</string>
+    <string name="enter_password">Enter Password</string>
+    <string name="signupusername">Enter a Username:</string>
+    <string name="signuppassword">Enter a Password:</string>
+    <string name="signupconfirm">Confirm your password:</string>
+    <string name="hey_user">Hey! User</string>
+    <string name="genre">Genre</string>
+    <string-array name="gender_array">
+        <item>Male</item>
+        <item>Female</item>
+        <item>Other</item>
+        <item>Rather Not Say</item>
+    </string-array>
+    <string-array name="goal_array">
+        <item>Losing weight</item>
+        <item>Gaining muscles and losing fat</item>
+        <item>Gaining muscle, losing fat is secondary</item>
+        <item>Eating healthier without losing weight</item>
+    </string-array>
+    <string-array name="days_array">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string name="name">Name</string>
+    <string name="email">Email</string>
+    <string name="gender">Gender</string>
+    <string name="age">Age</string>
+    <string name="password1">Password</string>
+    <string name="save">Save</string>
+    <string name="heading">Let\'s Know More about You!</string>
+    <string name="feets">Feets</string>
+
+    <string name="check">Check</string>
+    <string name="select_water_intake">Select Water Intake</string>
+</resources>

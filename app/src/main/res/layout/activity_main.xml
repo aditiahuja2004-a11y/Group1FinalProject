@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/cream">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="444dp"
+        android:contentDescription="@string/logo"
+        android:src="@drawable/logo_new">
+
+    </ImageView>
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/line"
+        android:fontFamily="cursive"
+        android:textSize="25sp"
+        android:layout_gravity="center"
+        android:layout_margin="20sp"
+        android:textStyle="bold"
+        android:shadowColor="#8B4513"
+        android:shadowDx="2"
+        android:shadowDy="2"
+        android:shadowRadius="1">
+    </TextView>
+    <Button
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:id="@+id/btnstart"
+        android:layout_gravity="center"
+        android:padding="25dp"
+        android:elevation="4dp"
+        android:layout_marginTop="25sp"
+        android:text="@string/starting"
+        android:textStyle="bold"
+        android:backgroundTint="@color/brown">
+
+    </Button>
+</LinearLayout>

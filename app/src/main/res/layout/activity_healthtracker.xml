@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="@drawable/health_1">
+
+    <EditText
+        android:id="@+id/input_calories_intake"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:hint="Enter Calories Intake"
+        android:layout_gravity="center_horizontal"
+        android:inputType="numberDecimal" />
+
+    <EditText
+        android:id="@+id/input_calories_burnt"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:hint="Enter Calories Burnt"
+        android:layout_gravity="center_horizontal"
+        android:inputType="numberDecimal" />
+
+    <Spinner
+        android:id="@+id/input_water_intake_spinner"
+        android:layout_width="wrap_content"
+        android:layout_height="40sp"
+        android:layout_gravity="center_horizontal"
+
+        android:prompt="@string/select_water_intake" />
+
+
+    <Button
+        android:id="@+id/button_submit"
+        android:layout_width="wrap_content"
+        android:backgroundTint="#F44336"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+
+        android:text="@string/check" />
+
+    <TextView
+        android:id="@+id/output_feedback"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="16dp"
+        android:text=""
+        android:fontFamily="serif"
+        android:textSize="30sp"
+        android:textColor="@android:color/black" />
+
+    <Button
+        android:id="@+id/button_save"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:backgroundTint="#FF5722"
+        android:text="Save Now"
+        android:textSize="35sp"
+        android:visibility="gone" />
+
+</LinearLayout>

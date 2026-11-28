@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/background2">
+
+    <FrameLayout
+        android:id="@+id/box"
+        android:layout_width="300dp"
+        android:layout_height="200dp"
+        android:layout_marginStart="61dp"
+        android:layout_marginTop="165dp"
+        android:layout_marginEnd="61dp"
+        android:layout_marginBottom="165dp"
+        android:background="@color/white"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tab_login"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/cream"
+            app:tabBackground="@color/cream"
+            app:tabIndicatorColor="@color/lightblue"
+            app:tabSelectedTextColor="@color/black"
+            app:tabTextColor="@color/brown" />
+
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/vp2_login"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+        android:layout_marginTop="40dp" />
+
+    </FrameLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>
