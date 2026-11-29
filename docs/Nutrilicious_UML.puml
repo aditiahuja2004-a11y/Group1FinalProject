@@ -1,0 +1,206 @@
+@startuml Nutrilicious
+!pragma layout smetana
+title Nutrilicious — Initial UML Class Diagram
+skinparam classAttributeIconSize 0
+skinparam dpi 130
+skinparam packageStyle rectangle
+
+package "Activities" {
+    class MainActivity {
+        # onCreate(Bundle) : void
+    }
+
+    class MainActivity2 {
+        - tb : TabLayout
+        - vp2 : ViewPager2
+        # onCreate(Bundle) : void
+    }
+
+    class HomePage {
+        # onCreate(Bundle) : void
+        - getBreakfastRecipes() : ArrayList<RecipeModel>
+        - getLunchRecipes() : ArrayList<RecipeModel>
+        - getDinnerRecipes() : ArrayList<RecipeModel>
+        - getSnackRecipes() : ArrayList<RecipeModel>
+        - getDessertRecipes() : ArrayList<RecipeModel>
+        - getSoupRecipes() : ArrayList<RecipeModel>
+        - getBeverageRecipes() : ArrayList<RecipeModel>
+        - getVeganRecipes() : ArrayList<RecipeModel>
+    }
+
+    class ContentActivity {
+        # onCreate(Bundle) : void
+    }
+
+    class ExerciseActivity {
+        # onCreate(Bundle) : void
+    }
+
+    class HealthTracker {
+        # onCreate(Bundle) : void
+    }
+
+    class Profile {
+        - spassword : String
+        - sname : String
+        - sheight : String
+        - sage : String
+        - email : String
+        - sgender : String
+        - sgoal : String
+        - sworkoutDay : String
+        + isValidEmail(String) : boolean
+        # onCreate(Bundle) : void
+    }
+}
+
+package "Fragments" {
+    class Fragment_Login {
+        - {static} PREFS_NAME : String
+        - {static} USERNAME_KEY : String
+        - {static} PASSWORD_KEY : String
+        + onCreateView(...) : View
+        - validateLogin(String, String) : boolean
+    }
+
+    class FragmentSignUp {
+        + onCreateView(...) : View
+        - validatePassword(String) : boolean
+        - containsLowerCase(String) : boolean
+        - containsUpperCase(String) : boolean
+        - containsDigit(String) : boolean
+    }
+}
+
+package "Adapters" {
+    class LoginSignupAdapter {
+        + createFragment(int) : Fragment
+        + getItemCount() : int
+    }
+
+    class genreadapter {
+        - context : Context
+        - arrayList : ArrayList<genremodel>
+        + onCreateViewHolder(...) : ViewHolder
+        + onBindViewHolder(ViewHolder, int) : void
+        + getItemCount() : int
+    }
+
+    class "genreadapter.ViewHolder" as GenreVH {
+        - image : ImageView
+        - genrename : TextView
+    }
+
+    class RecipeAdapter {
+        - context : Context
+        - recipes : ArrayList<RecipeModel>
+        + onCreateViewHolder(...) : ViewHolder
+        + onBindViewHolder(ViewHolder, int) : void
+        + getItemCount() : int
+    }
+
+    class "RecipeAdapter.ViewHolder" as RecipeVH {
+        - recipeName : TextView
+        - recipeDuration : TextView
+        - recipeSteps : TextView
+        - recipeVideoLink : TextView
+    }
+
+    class ExerciseAdapter {
+        - context : Context
+        - videoList : ArrayList<VideoModel>
+        + onCreateViewHolder(...) : ViewHolder
+        + onBindViewHolder(ViewHolder, int) : void
+        + getItemCount() : int
+    }
+
+    class "ExerciseAdapter.ViewHolder" as ExerciseVH {
+        - videoTitle : TextView
+    }
+}
+
+package "Models" {
+    class genremodel {
+        - image : int
+        - genrename : String
+        - recipes : ArrayList<RecipeModel>
+        + getImage() : int
+        + getGenrename() : String
+        + getRecipes() : ArrayList<RecipeModel>
+        + setters...
+    }
+
+    class RecipeModel {
+        - name : String
+        - duration : String
+        - steps : String
+        - videoLink : String
+        + getters / setters...
+    }
+
+    class VideoModel {
+        - title : String
+        - url : String
+        + getters / setters...
+    }
+}
+
+' ---- Framework supertypes (external) ----
+class AppCompatActivity <<Android>>
+class Fragment <<Android>>
+class FragmentStateAdapter <<AndroidX>>
+class "RecyclerView.Adapter" <<AndroidX>>
+class "RecyclerView.ViewHolder" <<AndroidX>>
+interface Serializable <<Java>>
+
+' ---- Inheritance ----
+MainActivity --|> AppCompatActivity
+MainActivity2 --|> AppCompatActivity
+HomePage --|> AppCompatActivity
+ContentActivity --|> AppCompatActivity
+ExerciseActivity --|> AppCompatActivity
+HealthTracker --|> AppCompatActivity
+Profile --|> AppCompatActivity
+
+Fragment_Login --|> Fragment
+FragmentSignUp --|> Fragment
+
+LoginSignupAdapter --|> FragmentStateAdapter
+genreadapter --|> "RecyclerView.Adapter"
+RecipeAdapter --|> "RecyclerView.Adapter"
+ExerciseAdapter --|> "RecyclerView.Adapter"
+
+GenreVH --|> "RecyclerView.ViewHolder"
+RecipeVH --|> "RecyclerView.ViewHolder"
+ExerciseVH --|> "RecyclerView.ViewHolder"
+
+genremodel ..|> Serializable
+RecipeModel ..|> Serializable
+VideoModel ..|> Serializable
+
+' ---- Composition / aggregation ----
+genremodel *-- "1..*" RecipeModel : contains
+genreadapter o-- "0..*" genremodel : displays
+RecipeAdapter o-- "0..*" RecipeModel : displays
+ExerciseAdapter o-- "0..*" VideoModel : displays
+genreadapter +-- GenreVH
+RecipeAdapter +-- RecipeVH
+ExerciseAdapter +-- ExerciseVH
+
+' ---- Navigation / usage (dashed) ----
+MainActivity ..> MainActivity2 : starts
+MainActivity2 ..> LoginSignupAdapter : uses
+LoginSignupAdapter ..> Fragment_Login : creates
+LoginSignupAdapter ..> FragmentSignUp : creates
+Fragment_Login ..> HomePage : login success
+FragmentSignUp ..> Profile : sign-up success
+Profile ..> HomePage : save
+HomePage ..> genreadapter : uses
+HomePage ..> ExerciseActivity : opens
+HomePage ..> HealthTracker : opens
+HomePage ..> Profile : opens
+genreadapter ..> ContentActivity : item click
+ContentActivity ..> RecipeAdapter : uses
+ExerciseActivity ..> ExerciseAdapter : uses
+
+@enduml
