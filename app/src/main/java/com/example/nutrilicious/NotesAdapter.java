@@ -16,6 +16,8 @@ public class NotesAdapter extends RecyclerView.Adapter<NotesAdapter.NoteViewHold
     public interface OnNoteActionListener {
         void onNoteClick(int position);
 
+        void onNoteEdit(int position);
+
         void onNoteDelete(int position);
     }
 
@@ -48,6 +50,12 @@ public class NotesAdapter extends RecyclerView.Adapter<NotesAdapter.NoteViewHold
                 listener.onNoteClick(pos);
             }
         });
+        holder.editButton.setOnClickListener(v -> {
+            int pos = holder.getAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION) {
+                listener.onNoteEdit(pos);
+            }
+        });
         holder.deleteButton.setOnClickListener(v -> {
             int pos = holder.getAdapterPosition();
             if (pos != RecyclerView.NO_POSITION) {
@@ -64,12 +72,14 @@ public class NotesAdapter extends RecyclerView.Adapter<NotesAdapter.NoteViewHold
     static class NoteViewHolder extends RecyclerView.ViewHolder {
         TextView noteText;
         TextView noteDate;
+        Button editButton;
         Button deleteButton;
 
         NoteViewHolder(@NonNull View itemView) {
             super(itemView);
             noteText = itemView.findViewById(R.id.note_text);
             noteDate = itemView.findViewById(R.id.note_date);
+            editButton = itemView.findViewById(R.id.edit_note);
             deleteButton = itemView.findViewById(R.id.delete_note);
         }
     }

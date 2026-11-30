@@ -51,10 +51,12 @@ public class NotesActivity extends AppCompatActivity {
         adapter = new NotesAdapter(noteTexts, noteDates, new NotesAdapter.OnNoteActionListener() {
             @Override
             public void onNoteClick(int position) {
-                // Load the tapped note into the editor so it can be read or changed
-                editingIndex = position;
-                noteInput.setText(noteTexts.get(position));
-                noteInput.setSelection(noteInput.getText().length());
+                loadNoteIntoEditor(position);
+            }
+
+            @Override
+            public void onNoteEdit(int position) {
+                loadNoteIntoEditor(position);
             }
 
             @Override
@@ -113,6 +115,15 @@ public class NotesActivity extends AppCompatActivity {
             noteInput.setText("");
             noteInput.requestFocus();
         });
+    }
+
+    private void loadNoteIntoEditor(int position) {
+        // Load the chosen note into the editor so it can be read or changed;
+        // pressing Save note then updates that note instead of adding a new one
+        editingIndex = position;
+        noteInput.setText(noteTexts.get(position));
+        noteInput.setSelection(noteInput.getText().length());
+        noteInput.requestFocus();
     }
 
     private void loadNotes() {
