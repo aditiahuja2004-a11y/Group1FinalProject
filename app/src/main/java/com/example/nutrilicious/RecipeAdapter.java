@@ -34,15 +34,28 @@ public class RecipeAdapter extends RecyclerView.Adapter<RecipeAdapter.ViewHolder
         RecipeModel recipe = recipes.get(position);
         holder.recipeName.setText(recipe.getName());
         holder.recipeDuration.setText("Duration: " + recipe.getDuration());
-        holder.recipeSteps.setText(recipe.getSteps());
-        holder.recipeVideoLink.setText(recipe.getVideoLink());
-        holder.recipeVideoLink.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                Intent videoIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(recipe.getVideoLink()));
-                context.startActivity(videoIntent);
-            }
-        });
+
+        // Fallback: show a clear message if the instructions are missing
+        if (recipe.getSteps() == null || recipe.getSteps().trim().isEmpty()) {
+            holder.recipeSteps.setText("Preparation instructions are not available for this recipe yet.");
+        } else {
+            holder.recipeSteps.setText(recipe.getSteps());
+        }
+
+        // Fallback: show a clear message if there is no video link
+        if (recipe.getVideoLink() == null || recipe.getVideoLink().trim().isEmpty()) {
+            holder.recipeVideoLink.setText("No video available for this recipe.");
+            holder.recipeVideoLink.setOnClickListener(null);
+        } else {
+            holder.recipeVideoLink.setText(recipe.getVideoLink());
+            holder.recipeVideoLink.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    Intent videoIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(recipe.getVideoLink()));
+                    context.startActivity(videoIntent);
+                }
+            });
+        }
     }
 
     @Override

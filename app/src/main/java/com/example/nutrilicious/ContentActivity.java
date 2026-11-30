@@ -3,6 +3,7 @@ package com.example.nutrilicious;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -23,6 +24,7 @@ public class ContentActivity extends AppCompatActivity {
 
 
         RecyclerView recipeRecyclerView = findViewById(R.id.recipe_container);
+        TextView emptyMessage = findViewById(R.id.empty_message);
 
         // Retrieve data from Intent
         Intent intent = getIntent();
@@ -33,17 +35,17 @@ public class ContentActivity extends AppCompatActivity {
         { Intent intent1 = new Intent(ContentActivity.this, HomePage.class);
             startActivity(intent1); finish(); });
 
-
-
-
-
-
-
-
-        // Set up the RecyclerView
-        recipeRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-        RecipeAdapter recipeAdapter = new RecipeAdapter(this, recipes);
-        recipeRecyclerView.setAdapter(recipeAdapter);
+        // Fallback: if there are no recipes to show, display a clear message
+        // instead of a blank screen (this also avoids a crash if the list is missing)
+        if (recipes == null || recipes.isEmpty()) {
+            recipeRecyclerView.setVisibility(View.GONE);
+            emptyMessage.setVisibility(View.VISIBLE);
+        } else {
+            // Set up the RecyclerView
+            recipeRecyclerView.setLayoutManager(new LinearLayoutManager(this));
+            RecipeAdapter recipeAdapter = new RecipeAdapter(this, recipes);
+            recipeRecyclerView.setAdapter(recipeAdapter);
+        }
     }
 }
 
