@@ -27,15 +27,8 @@ public class HomePage extends AppCompatActivity {
         noteButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                Intent intent = new Intent(Intent.ACTION_INSERT_OR_EDIT);
-                intent.setType("text/plain");
-
-                // Verify that there are apps to handle the intent
-                if (intent.resolveActivity(getPackageManager()) != null) {
-                    startActivity(intent);
-                } else {
-                    Toast.makeText(getApplicationContext(), "No app available to take notes", Toast.LENGTH_SHORT).show();
-                }
+                Intent intent = new Intent(HomePage.this, NotesActivity.class);
+                startActivity(intent);
             }
         });
         ImageButton healthbtn=findViewById(R.id.healthtracker);

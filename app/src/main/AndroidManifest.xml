@@ -13,6 +13,9 @@
         android:theme="@style/Theme.Nutrilicious"
         tools:targetApi="31">
         <activity
+            android:name=".NotesActivity"
+            android:exported="false" />
+        <activity
             android:name=".HealthTracker"
             android:exported="false" />
         <activity
