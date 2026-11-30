@@ -1,0 +1,46 @@
+erDiagram
+    USERS ||--o{ HEALTH_RECORDS : "logs"
+    CATEGORIES ||--o{ RECIPES : "contains"
+
+    USERS {
+        int user_id PK
+        string username UK
+        string password_hash
+        string name
+        string email UK
+        decimal height
+        int age
+        string gender
+        string goal
+        string workout_day
+    }
+
+    CATEGORIES {
+        int category_id PK
+        string name
+        string image
+    }
+
+    RECIPES {
+        int recipe_id PK
+        int category_id FK
+        string name
+        string duration
+        string steps
+        string video_link
+    }
+
+    EXERCISE_VIDEOS {
+        int video_id PK
+        string title
+        string url
+    }
+
+    HEALTH_RECORDS {
+        int record_id PK
+        int user_id FK
+        date record_date
+        decimal calories_intake
+        decimal calories_burnt
+        decimal water_intake_litres
+    }
