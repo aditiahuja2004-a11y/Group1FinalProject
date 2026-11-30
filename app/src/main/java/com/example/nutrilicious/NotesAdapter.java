@@ -43,13 +43,13 @@ public class NotesAdapter extends RecyclerView.Adapter<NotesAdapter.NoteViewHold
         holder.noteText.setText(noteTexts.get(position));
         holder.noteDate.setText(noteDates.get(position));
         holder.itemView.setOnClickListener(v -> {
-            int pos = holder.getBindingAdapterPosition();
+            int pos = holder.getAdapterPosition();
             if (pos != RecyclerView.NO_POSITION) {
                 listener.onNoteClick(pos);
             }
         });
         holder.deleteButton.setOnClickListener(v -> {
-            int pos = holder.getBindingAdapterPosition();
+            int pos = holder.getAdapterPosition();
             if (pos != RecyclerView.NO_POSITION) {
                 listener.onNoteDelete(pos);
             }
