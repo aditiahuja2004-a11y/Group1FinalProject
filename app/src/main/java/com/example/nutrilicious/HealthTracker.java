@@ -2,6 +2,7 @@ package com.example.nutrilicious;
 
 import android.app.DatePickerDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
@@ -13,7 +14,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -31,6 +31,8 @@ public class HealthTracker extends AppCompatActivity {
     private TextView outputBalance;
     private TextView textSelectedDate;
     private Button buttonSave;
+    private View cardSuggestions;
+    private Button buttonRecipes;
 
     private HealthDatabaseHelper dbHelper;
     private Calendar selectedDate;
@@ -55,6 +57,16 @@ public class HealthTracker extends AppCompatActivity {
         textSelectedDate = findViewById(R.id.text_selected_date);
         Button buttonSelectDate = findViewById(R.id.button_select_date);
         buttonSave = findViewById(R.id.button_save);
+        cardSuggestions = findViewById(R.id.card_suggestions);
+        buttonRecipes = findViewById(R.id.button_recipes);
+
+        buttonRecipes.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(HealthTracker.this, HomePage.class);
+                startActivity(intent);
+            }
+        });
 
         dbHelper = new HealthDatabaseHelper(this);
         currentUsername = getSignedInUsername();
@@ -101,7 +113,9 @@ public class HealthTracker extends AppCompatActivity {
                 Double caloriesIntake = parseCalories(inputCaloriesIntake, "Calories consumed");
                 Double caloriesBurnt = parseCalories(inputCaloriesBurnt, "Calories burned");
                 if (caloriesIntake == null || caloriesBurnt == null) {
-                    outputFeedback.setText("Please fix the highlighted fields.");
+                    Toast.makeText(HealthTracker.this,
+                            "Please fix the highlighted fields.",
+                            Toast.LENGTH_SHORT).show();
                     return;
                 }
 
@@ -117,7 +131,6 @@ public class HealthTracker extends AppCompatActivity {
 
                 // Show the Save button
                 buttonSave.setVisibility(View.VISIBLE);
-                buttonSave.setBackgroundColor(ContextCompat.getColor(HealthTracker.this, R.color.tvColor));
             }
         });
 
@@ -203,30 +216,49 @@ public class HealthTracker extends AppCompatActivity {
 
     private void showFeedback(double caloriesIntake, double caloriesBurnt,
                               String waterIntakeStr, double waterIntake) {
-        String feedback = "";
-        if (waterIntakeStr.equals("0 litre")) {
-            feedback += "You should drink enough water to ensure proper functioning of your body. ";
-        }
+        StringBuilder feedback = new StringBuilder();
 
-        if (waterIntake < WATER_IDEAL_LITRES) {
-            feedback += "You need to drink " + String.format(Locale.US, "%.1f", (WATER_IDEAL_LITRES - waterIntake)) + " litres more water to reach the daily ideal amount. ";
+        // Water suggestion
+        if (waterIntake <= 0) {
+            feedback.append("💧 Water: You haven't had any water yet. ")
+                    .append("Aim for about 3.5 litres through the day to keep your body running well.");
+        } else if (waterIntake < WATER_IDEAL_LITRES) {
+            feedback.append("💧 Water: Drink ")
+                    .append(String.format(Locale.US, "%.1f", (WATER_IDEAL_LITRES - waterIntake)))
+                    .append(" litres more to reach your 3.5 litre daily goal. ")
+                    .append("Tip: keep a bottle with you and sip regularly.");
         } else {
-            feedback += "You have met your water intake goal. Well done! ";
+            feedback.append("💧 Water: Great job — you've reached your water goal!");
         }
 
+        feedback.append("\n\n");
+
+        // Calorie suggestion
         double netCalories = caloriesIntake - caloriesBurnt;
         if (netCalories < 0) {
-            feedback += "You have consumed significantly less calories than you have burnt. You can consider eating a dish with around " + (int) (Math.abs(netCalories)) + " calories to make up for the calorie deficit.\n";
+            feedback.append("🔥 Calories: You're ")
+                    .append((int) Math.abs(netCalories))
+                    .append(" kcal under what you burned. ")
+                    .append("A balanced snack or meal of around ")
+                    .append((int) Math.abs(netCalories))
+                    .append(" kcal would even it out — browse our recipe ideas below.");
         } else if (netCalories > 500) {
-            feedback += "You have consumed significantly more calories than you have burnt. You can consider following low calorie dishes along with some moderate exercises in the following days.\n";
+            feedback.append("🔥 Calories: You're ")
+                    .append((int) netCalories)
+                    .append(" kcal over today. ")
+                    .append("A brisk 30-minute walk burns roughly 120–150 kcal, and lighter meals tomorrow will help balance it.");
         } else if (netCalories > 200) {
-            feedback += "You have consumed slightly more calories than you have burnt. You can consider doing some light exercises today to burn the extra calories.\n";
+            feedback.append("🔥 Calories: Slightly over by ")
+                    .append((int) netCalories)
+                    .append(" kcal. ")
+                    .append("A short walk or some light exercise today can balance it.");
         } else {
-            feedback += "Your calorie balance is fine. Good job!\n";
+            feedback.append("✅ Calories: Nicely balanced — great job!");
         }
 
-        outputFeedback.setText(feedback);
-        outputFeedback.setBackgroundColor(ContextCompat.getColor(HealthTracker.this, R.color.tvColor));
+        outputFeedback.setText(feedback.toString());
+        cardSuggestions.setVisibility(View.VISIBLE);
+        buttonRecipes.setVisibility(View.VISIBLE);
     }
 
     /**
@@ -248,6 +280,8 @@ public class HealthTracker extends AppCompatActivity {
             inputWaterIntakeSpinner.setSelection(0);
             outputBalance.setVisibility(View.GONE);
             outputFeedback.setText("");
+            cardSuggestions.setVisibility(View.GONE);
+            buttonRecipes.setVisibility(View.GONE);
             buttonSave.setVisibility(View.GONE);
         }
     }
