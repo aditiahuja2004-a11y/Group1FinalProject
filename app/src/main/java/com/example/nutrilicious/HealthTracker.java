@@ -1,6 +1,8 @@
 package com.example.nutrilicious;
 
-import android.content.Intent;
+import android.app.DatePickerDialog;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -13,22 +15,51 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
-import java.util.Date;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Locale;
 
 public class HealthTracker extends AppCompatActivity {
+
+    private static final String PREFS_NAME = "MyPrefs";
+    private static final double WATER_IDEAL_LITRES = 3.5;
+
+    private EditText inputCaloriesIntake;
+    private EditText inputCaloriesBurnt;
+    private Spinner inputWaterIntakeSpinner;
+    private TextView outputFeedback;
+    private TextView outputBalance;
+    private TextView textSelectedDate;
+    private Button buttonSave;
+
+    private HealthDatabaseHelper dbHelper;
+    private Calendar selectedDate;
+    private String currentUsername;
+
+    private final SimpleDateFormat dbDateFormat =
+            new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+    private final SimpleDateFormat displayDateFormat =
+            new SimpleDateFormat("EEE, dd MMM yyyy", Locale.US);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_healthtracker);
-        Intent intent2=getIntent();
 
-        EditText inputCaloriesIntake = findViewById(R.id.input_calories_intake);
-        EditText inputCaloriesBurnt = findViewById(R.id.input_calories_burnt);
-        Spinner inputWaterIntakeSpinner = findViewById(R.id.input_water_intake_spinner);
+        inputCaloriesIntake = findViewById(R.id.input_calories_intake);
+        inputCaloriesBurnt = findViewById(R.id.input_calories_burnt);
+        inputWaterIntakeSpinner = findViewById(R.id.input_water_intake_spinner);
         Button buttonSubmit = findViewById(R.id.button_submit);
-        TextView outputFeedback = findViewById(R.id.output_feedback);
-        Button buttonSave = findViewById(R.id.button_save);
+        outputFeedback = findViewById(R.id.output_feedback);
+        outputBalance = findViewById(R.id.output_balance);
+        textSelectedDate = findViewById(R.id.text_selected_date);
+        Button buttonSelectDate = findViewById(R.id.button_select_date);
+        buttonSave = findViewById(R.id.button_save);
+
+        dbHelper = new HealthDatabaseHelper(this);
+        currentUsername = getSignedInUsername();
+        selectedDate = Calendar.getInstance();
+        updateDateLabel();
 
         // Set up Spinner with options
         String[] waterOptions = {
@@ -40,92 +71,215 @@ public class HealthTracker extends AppCompatActivity {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         inputWaterIntakeSpinner.setAdapter(adapter);
 
+        // If today already has a saved entry, show it
+        loadRecordForSelectedDate();
+
+        buttonSelectDate.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                DatePickerDialog dialog = new DatePickerDialog(
+                        HealthTracker.this,
+                        new DatePickerDialog.OnDateSetListener() {
+                            @Override
+                            public void onDateSet(android.widget.DatePicker view,
+                                                  int year, int month, int dayOfMonth) {
+                                selectedDate.set(year, month, dayOfMonth);
+                                updateDateLabel();
+                                loadRecordForSelectedDate();
+                            }
+                        },
+                        selectedDate.get(Calendar.YEAR),
+                        selectedDate.get(Calendar.MONTH),
+                        selectedDate.get(Calendar.DAY_OF_MONTH));
+                dialog.show();
+            }
+        });
+
         buttonSubmit.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Get input values
-                String caloriesIntakeStr = inputCaloriesIntake.getText().toString();
-                String caloriesBurntStr = inputCaloriesBurnt.getText().toString();
-                String waterIntakeStr = inputWaterIntakeSpinner.getSelectedItem().toString();
-
-                // Check if fields are empty
-                if (caloriesIntakeStr.isEmpty() || caloriesBurntStr.isEmpty()) {
-                    outputFeedback.setText("Please fill all fields.");
+                Double caloriesIntake = parseCalories(inputCaloriesIntake, "Calories consumed");
+                Double caloriesBurnt = parseCalories(inputCaloriesBurnt, "Calories burned");
+                if (caloriesIntake == null || caloriesBurnt == null) {
+                    outputFeedback.setText("Please fix the highlighted fields.");
                     return;
                 }
 
-                // Parse inputs to numbers
-                double caloriesIntake = Double.parseDouble(caloriesIntakeStr);
-                double caloriesBurnt = Double.parseDouble(caloriesBurntStr);
-
+                String waterIntakeStr = inputWaterIntakeSpinner.getSelectedItem().toString();
                 if (waterIntakeStr.equals("Select Water Intake")) {
                     Toast.makeText(HealthTracker.this, "Please select Water Intake", Toast.LENGTH_SHORT).show();
                     return;
                 }
+                double waterIntake = parseWaterIntake(waterIntakeStr);
 
-                // Logic to provide feedback
-                String feedback = "";
-                if (waterIntakeStr.equals("0 litre")) {
-                    feedback += "You should drink enough water to ensure proper functioning of your body. ";
-                }
-
-                // Parse water intake
-                double waterIntake = 0;
-                if (!waterIntakeStr.equals("0 litre") && !waterIntakeStr.equals("Select Water Intake")) {
-                    waterIntake = Double.parseDouble(waterIntakeStr.split(" ")[0]);
-                }
-
-                double waterIdealAmount = 3.5;
-                if (waterIntake < waterIdealAmount) {
-                    feedback += "You need to drink " + String.format("%.1f", (waterIdealAmount - waterIntake)) + " litres more water to reach the daily ideal amount. ";
-                } else {
-                    feedback += "You have met your water intake goal. Well done! ";
-                }
-
-                double netCalories = caloriesIntake - caloriesBurnt;
-                if (netCalories < 0) {
-                    feedback += "You have consumed significantly less calories than you have burnt. You can consider eating a dish with around " + (int)(Math.abs(netCalories)) + " calories to make up for the calorie deficit.\n";
-                } else if (netCalories > 500) {
-                    feedback += "You have consumed significantly more calories than you have burnt. You can consider following low calorie dishes along with some moderate exercises in the following days.\n";
-                } else if (netCalories > 200) {
-                    feedback += "You have consumed slightly more calories than you have burnt. You can consider doing some light exercises today to burn the extra calories.\n";
-                } else {
-                    feedback += "Your calorie balance is fine. Good job!\n";
-                }
-
-                // Display feedback
-                outputFeedback.setText(feedback);
-                outputFeedback.setBackgroundColor(ContextCompat.getColor(HealthTracker.this, R.color.tvColor));
+                showBalance(caloriesIntake, caloriesBurnt);
+                showFeedback(caloriesIntake, caloriesBurnt, waterIntakeStr, waterIntake);
 
                 // Show the Save button
                 buttonSave.setVisibility(View.VISIBLE);
                 buttonSave.setBackgroundColor(ContextCompat.getColor(HealthTracker.this, R.color.tvColor));
-                String currentDate = String.valueOf(new Date());
-
-                // Set up Save button action
-                buttonSave.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        // Prepare data for Google Keep
-                        String noteText = "Date: " + currentDate + "\nCalorie Intake: " + caloriesIntake +
-                                "\nCalories Burnt: " + caloriesBurnt +
-                                "\nWater Intake: " + waterIntakeStr;
-
-                        // Open Google Keep with pre-filled data
-                        Intent intent = new Intent(Intent.ACTION_SEND);
-                        intent.setType("text/plain");
-                        intent.putExtra(Intent.EXTRA_TEXT, noteText);
-
-                        // Verify Google Keep exists
-                        // intent.setPackage("com.google.android.keep");
-                        if (intent.resolveActivity(getPackageManager()) != null) {
-                            startActivity(intent);
-                        } else {
-                            Toast.makeText(HealthTracker.this, "No app available to save notes", Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                });
             }
         });
+
+        buttonSave.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Double caloriesIntake = parseCalories(inputCaloriesIntake, "Calories consumed");
+                Double caloriesBurnt = parseCalories(inputCaloriesBurnt, "Calories burned");
+                if (caloriesIntake == null || caloriesBurnt == null) {
+                    Toast.makeText(HealthTracker.this,
+                            "Please fix the highlighted fields before saving.",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                String waterIntakeStr = inputWaterIntakeSpinner.getSelectedItem().toString();
+                if (waterIntakeStr.equals("Select Water Intake")) {
+                    Toast.makeText(HealthTracker.this, "Please select Water Intake", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                double waterIntake = parseWaterIntake(waterIntakeStr);
+
+                boolean saved = dbHelper.saveRecord(
+                        currentUsername,
+                        dbDateFormat.format(selectedDate.getTime()),
+                        caloriesIntake,
+                        caloriesBurnt,
+                        waterIntake);
+
+                if (saved) {
+                    showBalance(caloriesIntake, caloriesBurnt);
+                    Toast.makeText(HealthTracker.this,
+                            "Saved for " + displayDateFormat.format(selectedDate.getTime()),
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(HealthTracker.this,
+                            "Save failed. Please try again.",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+    }
+
+    /**
+     * Reads and validates a calorie field.
+     *
+     * @return the value if it is a zero or positive number, otherwise null
+     *         (and an error is shown on the field)
+     */
+    private Double parseCalories(EditText field, String label) {
+        String text = field.getText().toString().trim();
+        if (text.isEmpty()) {
+            field.setError(label + " is required");
+            return null;
+        }
+        double value;
+        try {
+            value = Double.parseDouble(text);
+        } catch (NumberFormatException e) {
+            field.setError("Enter a valid number");
+            return null;
+        }
+        if (value < 0) {
+            field.setError(label + " cannot be negative");
+            return null;
+        }
+        field.setError(null);
+        return value;
+    }
+
+    private double parseWaterIntake(String waterIntakeStr) {
+        if (waterIntakeStr.equals("0 litre") || waterIntakeStr.equals("Select Water Intake")) {
+            return 0;
+        }
+        return Double.parseDouble(waterIntakeStr.split(" ")[0]);
+    }
+
+    private void showBalance(double caloriesIntake, double caloriesBurnt) {
+        double balance = caloriesIntake - caloriesBurnt;
+        outputBalance.setText("Calorie Balance: " + formatNumber(balance) + " kcal");
+        outputBalance.setVisibility(View.VISIBLE);
+    }
+
+    private void showFeedback(double caloriesIntake, double caloriesBurnt,
+                              String waterIntakeStr, double waterIntake) {
+        String feedback = "";
+        if (waterIntakeStr.equals("0 litre")) {
+            feedback += "You should drink enough water to ensure proper functioning of your body. ";
+        }
+
+        if (waterIntake < WATER_IDEAL_LITRES) {
+            feedback += "You need to drink " + String.format(Locale.US, "%.1f", (WATER_IDEAL_LITRES - waterIntake)) + " litres more water to reach the daily ideal amount. ";
+        } else {
+            feedback += "You have met your water intake goal. Well done! ";
+        }
+
+        double netCalories = caloriesIntake - caloriesBurnt;
+        if (netCalories < 0) {
+            feedback += "You have consumed significantly less calories than you have burnt. You can consider eating a dish with around " + (int) (Math.abs(netCalories)) + " calories to make up for the calorie deficit.\n";
+        } else if (netCalories > 500) {
+            feedback += "You have consumed significantly more calories than you have burnt. You can consider following low calorie dishes along with some moderate exercises in the following days.\n";
+        } else if (netCalories > 200) {
+            feedback += "You have consumed slightly more calories than you have burnt. You can consider doing some light exercises today to burn the extra calories.\n";
+        } else {
+            feedback += "Your calorie balance is fine. Good job!\n";
+        }
+
+        outputFeedback.setText(feedback);
+        outputFeedback.setBackgroundColor(ContextCompat.getColor(HealthTracker.this, R.color.tvColor));
+    }
+
+    /**
+     * Loads the saved entry for the selected date (if any) into the fields,
+     * so the user can see or update what was recorded for that day.
+     */
+    private void loadRecordForSelectedDate() {
+        double[] record = dbHelper.getRecord(
+                currentUsername, dbDateFormat.format(selectedDate.getTime()));
+        if (record != null) {
+            inputCaloriesIntake.setText(formatNumber(record[0]));
+            inputCaloriesBurnt.setText(formatNumber(record[1]));
+            selectWaterOption(record[2]);
+            showBalance(record[0], record[1]);
+            buttonSave.setVisibility(View.VISIBLE);
+        } else {
+            inputCaloriesIntake.setText("");
+            inputCaloriesBurnt.setText("");
+            inputWaterIntakeSpinner.setSelection(0);
+            outputBalance.setVisibility(View.GONE);
+            outputFeedback.setText("");
+            buttonSave.setVisibility(View.GONE);
+        }
+    }
+
+    private void selectWaterOption(double litres) {
+        for (int i = 0; i < inputWaterIntakeSpinner.getCount(); i++) {
+            String option = inputWaterIntakeSpinner.getItemAtPosition(i).toString();
+            if (parseWaterIntake(option) == litres && !option.equals("Select Water Intake")) {
+                inputWaterIntakeSpinner.setSelection(i);
+                return;
+            }
+        }
+        inputWaterIntakeSpinner.setSelection(0);
+    }
+
+    private void updateDateLabel() {
+        textSelectedDate.setText("Date: " + displayDateFormat.format(selectedDate.getTime()));
+    }
+
+    private String getSignedInUsername() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String username = prefs.getString("username", null);
+        if (username == null || username.isEmpty()) {
+            username = prefs.getString("name", "User");
+        }
+        return username;
+    }
+
+    private String formatNumber(double value) {
+        if (value == Math.floor(value)) {
+            return String.valueOf((long) value);
+        }
+        return String.format(Locale.US, "%.1f", value);
     }
 }

@@ -1,64 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
+<ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="16dp"
     android:background="@drawable/health_1">
 
-    <EditText
-        android:id="@+id/input_calories_intake"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:hint="Enter Calories Intake"
-        android:layout_gravity="center_horizontal"
-        android:inputType="numberDecimal" />
-
-    <EditText
-        android:id="@+id/input_calories_burnt"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:hint="Enter Calories Burnt"
-        android:layout_gravity="center_horizontal"
-        android:inputType="numberDecimal" />
-
-    <Spinner
-        android:id="@+id/input_water_intake_spinner"
-        android:layout_width="wrap_content"
-        android:layout_height="40sp"
-        android:layout_gravity="center_horizontal"
-
-        android:prompt="@string/select_water_intake" />
-
-
-    <Button
-        android:id="@+id/button_submit"
-        android:layout_width="wrap_content"
-        android:backgroundTint="#F44336"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-
-        android:text="@string/check" />
-
-    <TextView
-        android:id="@+id/output_feedback"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="16dp"
-        android:text=""
-        android:fontFamily="serif"
-        android:textSize="30sp"
-        android:textColor="@android:color/black" />
+        android:orientation="vertical"
+        android:padding="16dp">
 
-    <Button
-        android:id="@+id/button_save"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:backgroundTint="#FF5722"
-        android:text="Save Now"
-        android:textSize="35sp"
-        android:visibility="gone" />
+        <TextView
+            android:id="@+id/text_selected_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/black" />
 
-</LinearLayout>
+        <Button
+            android:id="@+id/button_select_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:text="Select Date" />
+
+        <EditText
+            android:id="@+id/input_calories_intake"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:hint="Calories Consumed (kcal)"
+            android:layout_gravity="center_horizontal"
+            android:inputType="numberDecimal" />
+
+        <EditText
+            android:id="@+id/input_calories_burnt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:hint="Calories Burned (kcal)"
+            android:layout_gravity="center_horizontal"
+            android:inputType="numberDecimal" />
+
+        <Spinner
+            android:id="@+id/input_water_intake_spinner"
+            android:layout_width="wrap_content"
+            android:layout_height="40sp"
+            android:layout_gravity="center_horizontal"
+            android:prompt="@string/select_water_intake" />
+
+        <Button
+            android:id="@+id/button_submit"
+            android:layout_width="wrap_content"
+            android:backgroundTint="#F44336"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:text="@string/check" />
+
+        <TextView
+            android:id="@+id/output_balance"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:paddingTop="16dp"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/black"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/output_feedback"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="16dp"
+            android:text=""
+            android:fontFamily="serif"
+            android:textSize="30sp"
+            android:textColor="@android:color/black" />
+
+        <Button
+            android:id="@+id/button_save"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:backgroundTint="#FF5722"
+            android:text="Save"
+            android:textSize="35sp"
+            android:visibility="gone" />
+
+    </LinearLayout>
+</ScrollView>
