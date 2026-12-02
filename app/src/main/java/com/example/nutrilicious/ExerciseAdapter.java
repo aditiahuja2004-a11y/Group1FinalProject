@@ -35,7 +35,8 @@ public class ExerciseAdapter extends RecyclerView.Adapter<ExerciseAdapter.ViewHo
         holder.videoTitle.setText(video.getTitle());
         holder.itemView.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(video.getUrl()));
-            context.startActivity(intent);
+            try { context.startActivity(intent); }
+            catch (android.content.ActivityNotFoundException e) { android.widget.Toast.makeText(context, "No browser available", android.widget.Toast.LENGTH_SHORT).show(); }
         });
     }
 

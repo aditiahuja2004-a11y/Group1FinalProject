@@ -76,5 +76,8 @@
                 android:src="@drawable/baseline_account_box_24" />
 
         </LinearLayout>
+        <Button android:id="@+id/logout_button" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_gravity="center"
+            android:text="Log out" />
     </LinearLayout>
 </ScrollView>

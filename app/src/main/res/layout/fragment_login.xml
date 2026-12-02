@@ -46,6 +46,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:id="@+id/login_password"
+            android:inputType="textPassword"
+            android:saveEnabled="false"
             android:hint="@string/enter_password"
             android:layout_marginLeft="10dp"
             android:textAlignment="center" />

@@ -1,7 +1,8 @@
 package com.example.nutrilicious;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
+import org.json.JSONObject;
+import org.json.JSONException;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -26,11 +27,8 @@ public class Profile extends AppCompatActivity {
     Spinner gender, goalSpinner, workoutDaysSpinner;
     CheckBox showPasswordCheckBox;
 
-    String spassword, sname, sheight, sage, email, sgender, sgoal, sworkoutDay;
+    String sname, sheight, sage, email, sgender, sgoal, sworkoutDay;
 
-    private static final String PREFS_NAME = "MyPrefs";
-    private static final String USERNAME_KEY = "username";
-    private static final String PASSWORD_KEY = "password";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,25 +47,27 @@ public class Profile extends AppCompatActivity {
         showPasswordCheckBox = findViewById(R.id.showPasswordCheckBox);
 
         Intent intent = getIntent();
-        String receivedUsername = intent.getStringExtra("username");
-        String receivedPassword = intent.getStringExtra("password");
-
-        // Load saved data from SharedPreferences
-        SharedPreferences sharedPreferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        sname = sharedPreferences.getString("name", receivedUsername);
-        email = sharedPreferences.getString("email", "");
-        sheight = sharedPreferences.getString("height", "");
-        sage = sharedPreferences.getString("age", "");
-        spassword = sharedPreferences.getString("password", receivedPassword);
-        sgender = sharedPreferences.getString("gender", "");
-        sgoal = sharedPreferences.getString("goal", "");
-        sworkoutDay = sharedPreferences.getString("workoutDay", "");
-
+        String registrationUsername = intent.getStringExtra("registration_username");
+        String registrationHash = intent.getStringExtra("registration_hash");
+        boolean registering = registrationUsername != null && registrationHash != null && !AccountStore.exists(this);
+        if (!registering && !AccountStore.requireSession(this)) return;
+        JSONObject data;
+        try { data = registering ? new JSONObject() : AccountStore.profile(this); }
+        catch (RuntimeException e) { Toast.makeText(this, "Unable to open secure profile", Toast.LENGTH_LONG).show(); finish(); return; }
+        String accountUsername = registering ? registrationUsername : AccountStore.username();
+        sname = data.optString("name", accountUsername);
+        email = data.optString("email", "");
+        sheight = data.optString("height", "");
+        sage = data.optString("age", "");
+        sgender = data.optString("gender", "");
+        sgoal = data.optString("goal", "");
+        sworkoutDay = data.optString("workoutDay", "");
         name.setText(sname);
         emailEditText.setText(email);
         height.setText(sheight);
         age.setText(sage);
-        password.setText(spassword);
+        password.setSaveEnabled(false);
+        password.setHint("Leave blank to keep password");
 
         // Set up gender spinner and load saved gender
         ArrayAdapter<CharSequence> genderAdapter = ArrayAdapter.createFromResource(this,
@@ -109,7 +109,7 @@ public class Profile extends AppCompatActivity {
                 email = emailEditText.getText().toString().trim();
                 sheight = height.getText().toString().trim();
                 sage = age.getText().toString().trim();
-                spassword = password.getText().toString().trim();
+                String newPassword = password.getText().toString();
                 sgender = gender.getSelectedItem().toString();
                 sgoal = goalSpinner.getSelectedItem().toString();
                 sworkoutDay = workoutDaysSpinner.getSelectedItem().toString();
@@ -136,31 +136,35 @@ public class Profile extends AppCompatActivity {
                     valid = false;
                 }
 
-                if (spassword.isEmpty()) {
-                    password.setError("Password is required");
+                if (!newPassword.isEmpty() && !PasswordHasher.acceptable(newPassword)) {
+                    password.setError("Use 8–256 characters with uppercase, lowercase and a number");
                     valid = false;
                 }
-
                 if (valid) {
-                    // Save data to SharedPreferences
-                    SharedPreferences.Editor editor = sharedPreferences.edit();
-                    editor.putString("name", sname);
-                    editor.putString("email", email);
-                    editor.putString("height", sheight);
-                    editor.putString("age", sage);
-                    editor.putString("password", spassword);
-                    editor.putString("gender", sgender);
-                    editor.putString("goal", sgoal);
-                    editor.putString("workoutDay", sworkoutDay);
-                    // Save username and password for login
-                    editor.putString(USERNAME_KEY, receivedUsername);
-                    editor.putString(PASSWORD_KEY, receivedPassword);
-                    editor.apply();
-
-                    Toast.makeText(Profile.this, "Data Saved", Toast.LENGTH_LONG).show();
-                    Intent intent3 = new Intent(Profile.this, HomePage.class);
-                    intent3.putExtra("user", sname);
-                    startActivity(intent3);
+                    final JSONObject updated = new JSONObject();
+                    try {
+                        updated.put("username", accountUsername).put("name", sname).put("email", email)
+                                .put("height", sheight).put("age", sage).put("gender", sgender)
+                                .put("goal", sgoal).put("workoutDay", sworkoutDay);
+                    } catch (JSONException e) { Toast.makeText(Profile.this, "Could not prepare profile", Toast.LENGTH_SHORT).show(); return; }
+                    save.setEnabled(false); password.setText("");
+                    AccountStore.WORKER.execute(() -> {
+                        try {
+                            String hash = newPassword.isEmpty() ? (registering ? registrationHash : null) : PasswordHasher.hash(newPassword);
+                            if (registering) AccountStore.register(getApplicationContext(), updated, hash);
+                            else AccountStore.update(getApplicationContext(), updated, hash);
+                            runOnUiThread(() -> {
+                                if (isFinishing() || isDestroyed()) return;
+                                save.setEnabled(true);
+                                Toast.makeText(Profile.this, "Data Saved Securely", Toast.LENGTH_SHORT).show();
+                                Intent next = new Intent(Profile.this, HomePage.class);
+                                next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                                startActivity(next);
+                            });
+                        } catch (RuntimeException e) {
+                            runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) { save.setEnabled(true); Toast.makeText(Profile.this, "Could not save secure profile", Toast.LENGTH_LONG).show(); } });
+                        }
+                    });
                 }
             }
         });

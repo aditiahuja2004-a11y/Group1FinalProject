@@ -33,6 +33,7 @@ android {
 
 dependencies {
 
+    implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity)

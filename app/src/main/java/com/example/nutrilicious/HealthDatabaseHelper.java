@@ -5,98 +5,68 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import org.json.JSONArray;
+import org.json.JSONException;
 
-/**
- * Local SQLite storage for daily health records (calories + water).
- *
- * Matches the HEALTH_RECORDS table in docs/Nutrilicious_Database_Diagram.md.
- * One entry per user per date: saving again for the same date updates the entry.
- */
+/** Version 2 encrypts each day's health measurements with the Android Keystore key. */
 public class HealthDatabaseHelper extends SQLiteOpenHelper {
-
     private static final String DATABASE_NAME = "nutrilicious.db";
-    private static final int DATABASE_VERSION = 1;
-
+    private static final int DATABASE_VERSION = 2;
     public static final String TABLE_HEALTH_RECORDS = "health_records";
-    public static final String COLUMN_RECORD_ID = "record_id";
-    public static final String COLUMN_USERNAME = "username";
-    public static final String COLUMN_RECORD_DATE = "record_date";
-    public static final String COLUMN_CALORIES_INTAKE = "calories_intake";
-    public static final String COLUMN_CALORIES_BURNT = "calories_burnt";
-    public static final String COLUMN_WATER_INTAKE = "water_intake_litres";
+    public static final String COLUMN_RECORD_ID = "record_id", COLUMN_USERNAME = "username", COLUMN_RECORD_DATE = "record_date";
+    public static final String COLUMN_CALORIES_INTAKE = "calories_intake", COLUMN_CALORIES_BURNT = "calories_burnt", COLUMN_WATER_INTAKE = "water_intake_litres";
+    private static final String PAYLOAD = "encrypted_measurements";
+    private static final String CREATE_TABLE = "CREATE TABLE health_records (record_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+            "username TEXT NOT NULL, record_date TEXT NOT NULL, encrypted_measurements TEXT NOT NULL, UNIQUE(username, record_date))";
 
-    private static final String CREATE_TABLE =
-            "CREATE TABLE " + TABLE_HEALTH_RECORDS + " (" +
-                    COLUMN_RECORD_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                    COLUMN_USERNAME + " TEXT NOT NULL, " +
-                    COLUMN_RECORD_DATE + " TEXT NOT NULL, " +
-                    COLUMN_CALORIES_INTAKE + " REAL NOT NULL, " +
-                    COLUMN_CALORIES_BURNT + " REAL NOT NULL, " +
-                    COLUMN_WATER_INTAKE + " REAL NOT NULL, " +
-                    "UNIQUE(" + COLUMN_USERNAME + ", " + COLUMN_RECORD_DATE + ")" +
-                    ")";
-
-    public HealthDatabaseHelper(Context context) {
-        super(context, DATABASE_NAME, null, DATABASE_VERSION);
+    public HealthDatabaseHelper(Context context) { super(context, DATABASE_NAME, null, DATABASE_VERSION); }
+    @Override public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        try (Cursor cursor = db.rawQuery("PRAGMA secure_delete=ON", null)) { cursor.moveToFirst(); }
     }
-
-    @Override
-    public void onCreate(SQLiteDatabase db) {
-        db.execSQL(CREATE_TABLE);
-    }
-
-    @Override
-    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_HEALTH_RECORDS);
+    @Override public void onCreate(SQLiteDatabase db) { db.execSQL(CREATE_TABLE); }
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion != 1 || newVersion != 2) throw new IllegalStateException("Unsupported health database migration");
+        // SQLiteOpenHelper runs this upgrade in a transaction: a failure rolls it back.
+        db.execSQL("ALTER TABLE health_records RENAME TO health_records_legacy");
         onCreate(db);
-    }
-
-    /**
-     * Saves one day's record for a user. If a record already exists for the
-     * same user and date, it is updated instead of duplicated.
-     *
-     * @return true if the record was stored, false if saving failed
-     */
-    public boolean saveRecord(String username, String recordDate,
-                              double caloriesIntake, double caloriesBurnt,
-                              double waterIntakeLitres) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put(COLUMN_USERNAME, username);
-        values.put(COLUMN_RECORD_DATE, recordDate);
-        values.put(COLUMN_CALORIES_INTAKE, caloriesIntake);
-        values.put(COLUMN_CALORIES_BURNT, caloriesBurnt);
-        values.put(COLUMN_WATER_INTAKE, waterIntakeLitres);
-
-        long rowId = db.insertWithOnConflict(TABLE_HEALTH_RECORDS, null, values,
-                SQLiteDatabase.CONFLICT_REPLACE);
-        db.close();
-        return rowId != -1;
-    }
-
-    /**
-     * Returns the saved record for a user and date, or null if there is none.
-     *
-     * @return double array {caloriesIntake, caloriesBurnt, waterIntakeLitres}, or null
-     */
-    public double[] getRecord(String username, String recordDate) {
-        SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.query(TABLE_HEALTH_RECORDS,
-                new String[]{COLUMN_CALORIES_INTAKE, COLUMN_CALORIES_BURNT, COLUMN_WATER_INTAKE},
-                COLUMN_USERNAME + " = ? AND " + COLUMN_RECORD_DATE + " = ?",
-                new String[]{username, recordDate},
-                null, null, null);
-
-        double[] record = null;
-        if (cursor.moveToFirst()) {
-            record = new double[]{
-                    cursor.getDouble(0),
-                    cursor.getDouble(1),
-                    cursor.getDouble(2)
-            };
+        try (Cursor c = db.query("health_records_legacy", new String[]{COLUMN_RECORD_ID, COLUMN_USERNAME, COLUMN_RECORD_DATE,
+                COLUMN_CALORIES_INTAKE, COLUMN_CALORIES_BURNT, COLUMN_WATER_INTAKE}, null, null, null, null, null)) {
+            while (c.moveToNext()) {
+                ContentValues values = values(c.getString(1), c.getString(2), c.getDouble(3), c.getDouble(4), c.getDouble(5));
+                values.put(COLUMN_RECORD_ID, c.getLong(0));
+                db.insertOrThrow(TABLE_HEALTH_RECORDS, null, values);
+            }
         }
-        cursor.close();
-        db.close();
-        return record;
+        db.execSQL("DROP TABLE health_records_legacy");
+    }
+    private static String context(String user, String date) { return "health:" + user.length() + ":" + user + ":" + date; }
+    private static ContentValues values(String user, String date, double intake, double burnt, double water) {
+        try {
+            JSONArray measurements = new JSONArray().put(intake).put(burnt).put(water);
+            ContentValues values = new ContentValues();
+            values.put(COLUMN_USERNAME, user); values.put(COLUMN_RECORD_DATE, date);
+            values.put(PAYLOAD, SecureData.encrypt(measurements.toString(), context(user, date)));
+            return values;
+        } catch (JSONException e) { throw new IllegalArgumentException("Invalid measurement", e); }
+    }
+    public boolean saveRecord(String username, String recordDate, double intake, double burnt, double water) {
+        try {
+            SQLiteDatabase db = getWritableDatabase();
+            return db.insertWithOnConflict(TABLE_HEALTH_RECORDS, null, values(username, recordDate, intake, burnt, water), SQLiteDatabase.CONFLICT_REPLACE) != -1;
+        } catch (RuntimeException e) { return false; }
+        finally { close(); }
+    }
+    public double[] getRecord(String username, String recordDate) {
+        try {
+            SQLiteDatabase db = getReadableDatabase();
+            try (Cursor c = db.query(TABLE_HEALTH_RECORDS, new String[]{PAYLOAD}, COLUMN_USERNAME + " = ? AND " + COLUMN_RECORD_DATE + " = ?",
+                    new String[]{username, recordDate}, null, null, null)) {
+                if (!c.moveToFirst()) return null;
+                JSONArray data = new JSONArray(SecureData.decrypt(c.getString(0), context(username, recordDate)));
+                return new double[]{data.getDouble(0), data.getDouble(1), data.getDouble(2)};
+            }
+        } catch (JSONException e) { throw new IllegalStateException("Invalid health record", e); }
+        finally { close(); }
     }
 }

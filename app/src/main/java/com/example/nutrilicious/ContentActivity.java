@@ -19,6 +19,7 @@ public class ContentActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!AccountStore.requireSession(this)) return;
         setContentView(R.layout.activity_content);
 
 

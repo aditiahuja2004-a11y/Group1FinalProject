@@ -3,7 +3,6 @@ package com.example.nutrilicious;
 import android.app.DatePickerDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -21,7 +20,6 @@ import java.util.Locale;
 
 public class HealthTracker extends AppCompatActivity {
 
-    private static final String PREFS_NAME = "MyPrefs";
     private static final double WATER_IDEAL_LITRES = 3.5;
 
     private EditText inputCaloriesIntake;
@@ -46,6 +44,7 @@ public class HealthTracker extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!AccountStore.requireSession(this)) return;
         setContentView(R.layout.activity_healthtracker);
 
         inputCaloriesIntake = findViewById(R.id.input_calories_intake);
@@ -266,8 +265,12 @@ public class HealthTracker extends AppCompatActivity {
      * so the user can see or update what was recorded for that day.
      */
     private void loadRecordForSelectedDate() {
-        double[] record = dbHelper.getRecord(
-                currentUsername, dbDateFormat.format(selectedDate.getTime()));
+        double[] record;
+        try { record = dbHelper.getRecord(currentUsername, dbDateFormat.format(selectedDate.getTime())); }
+        catch (RuntimeException e) {
+            Toast.makeText(this, "Could not read encrypted health records", Toast.LENGTH_LONG).show();
+            finish(); return;
+        }
         if (record != null) {
             inputCaloriesIntake.setText(formatNumber(record[0]));
             inputCaloriesBurnt.setText(formatNumber(record[1]));
@@ -302,12 +305,7 @@ public class HealthTracker extends AppCompatActivity {
     }
 
     private String getSignedInUsername() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String username = prefs.getString("username", null);
-        if (username == null || username.isEmpty()) {
-            username = prefs.getString("name", "User");
-        }
-        return username;
+        return AccountStore.username();
     }
 
     private String formatNumber(double value) {
