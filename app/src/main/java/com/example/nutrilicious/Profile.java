@@ -153,8 +153,10 @@ public class Profile extends AppCompatActivity {
                     editor.putString("goal", sgoal);
                     editor.putString("workoutDay", sworkoutDay);
                     // Save username and password for login
-                    editor.putString(USERNAME_KEY, receivedUsername);
-                    editor.putString(PASSWORD_KEY, receivedPassword);
+                    if (receivedUsername != null && !receivedUsername.trim().isEmpty()) {
+                        editor.putString(USERNAME_KEY, receivedUsername.trim());
+                    }
+                    // The edited password was already saved above.
                     editor.apply();
 
                     Toast.makeText(Profile.this, "Data Saved", Toast.LENGTH_LONG).show();

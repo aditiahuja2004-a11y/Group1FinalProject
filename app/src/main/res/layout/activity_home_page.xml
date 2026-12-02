@@ -47,32 +47,35 @@
             android:layout_marginTop="16dp">
 
             <ImageButton
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/progresstracker"
                 android:id="@+id/healthtracker"
-                android:layout_marginLeft="35sp"
-                android:layout_marginRight="60sp" />
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:contentDescription="Health tracker"
+                android:src="@drawable/progresstracker" />
 
             <ImageButton
                 android:id="@+id/exercise_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/execise"
-                android:layout_marginRight="60sp" />
-
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:contentDescription="Exercise videos"
+                android:src="@drawable/execise" />
 
             <ImageButton
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/baseline_edit_note_24"
                 android:id="@+id/notes"
-                android:layout_marginRight="60sp" />
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:contentDescription="Notes"
+                android:src="@drawable/baseline_edit_note_24" />
 
             <ImageButton
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
                 android:id="@+id/profile"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:contentDescription="Profile"
                 android:src="@drawable/baseline_account_box_24" />
 
         </LinearLayout>
