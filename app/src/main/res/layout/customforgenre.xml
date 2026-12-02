@@ -33,6 +33,15 @@
             android:layout_margin="0dp" />
 
         <TextView
+            android:id="@+id/recipe_ingredients"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="12dp"
+            android:textColor="@android:color/black"
+            android:textSize="18sp" />
+
+        <TextView
             android:id="@+id/recipe_steps"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
