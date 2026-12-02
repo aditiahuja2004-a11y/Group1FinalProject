@@ -24,6 +24,8 @@ public class HealthTracker extends AppCompatActivity {
     private static final String PREFS_NAME = "MyPrefs";
     private static final double WATER_IDEAL_LITRES = 3.5;
 
+    private EditText inputSteps;
+    private TextView recordStatus;
     private EditText inputCaloriesIntake;
     private EditText inputCaloriesBurnt;
     private Spinner inputWaterIntakeSpinner;
@@ -48,6 +50,8 @@ public class HealthTracker extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_healthtracker);
 
+        inputSteps = findViewById(R.id.input_steps);
+        recordStatus = findViewById(R.id.record_status);
         inputCaloriesIntake = findViewById(R.id.input_calories_intake);
         inputCaloriesBurnt = findViewById(R.id.input_calories_burnt);
         inputWaterIntakeSpinner = findViewById(R.id.input_water_intake_spinner);
@@ -70,6 +74,11 @@ public class HealthTracker extends AppCompatActivity {
 
         dbHelper = new HealthDatabaseHelper(this);
         currentUsername = getSignedInUsername();
+        if (currentUsername == null || currentUsername.trim().isEmpty()) {
+            Toast.makeText(this, "Please sign in to access health records", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         selectedDate = Calendar.getInstance();
         updateDateLabel();
 
@@ -82,6 +91,9 @@ public class HealthTracker extends AppCompatActivity {
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, waterOptions);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         inputWaterIntakeSpinner.setAdapter(adapter);
+
+        findViewById(R.id.button_saved_dates).setOnClickListener(v -> showSavedDates(false));
+        findViewById(R.id.button_compare_dates).setOnClickListener(v -> showSavedDates(true));
 
         // If today already has a saved entry, show it
         loadRecordForSelectedDate();
@@ -126,6 +138,7 @@ public class HealthTracker extends AppCompatActivity {
                 }
                 double waterIntake = parseWaterIntake(waterIntakeStr);
 
+                if (parseSteps() == null) return;
                 showBalance(caloriesIntake, caloriesBurnt);
                 showFeedback(caloriesIntake, caloriesBurnt, waterIntakeStr, waterIntake);
 
@@ -153,14 +166,18 @@ public class HealthTracker extends AppCompatActivity {
                 }
                 double waterIntake = parseWaterIntake(waterIntakeStr);
 
+                Integer steps = parseSteps();
+                if (steps == null) return;
+
                 boolean saved = dbHelper.saveRecord(
                         currentUsername,
                         dbDateFormat.format(selectedDate.getTime()),
                         caloriesIntake,
                         caloriesBurnt,
-                        waterIntake);
+                        waterIntake, steps);
 
                 if (saved) {
+                    recordStatus.setText("Saved record for this date");
                     showBalance(caloriesIntake, caloriesBurnt);
                     Toast.makeText(HealthTracker.this,
                             "Saved for " + displayDateFormat.format(selectedDate.getTime()),
@@ -193,7 +210,7 @@ public class HealthTracker extends AppCompatActivity {
             field.setError("Enter a valid number");
             return null;
         }
-        if (value < 0) {
+        if (Double.isNaN(value) || Double.isInfinite(value) || value < 0) {
             field.setError(label + " cannot be negative");
             return null;
         }
@@ -268,13 +285,23 @@ public class HealthTracker extends AppCompatActivity {
     private void loadRecordForSelectedDate() {
         double[] record = dbHelper.getRecord(
                 currentUsername, dbDateFormat.format(selectedDate.getTime()));
+        outputFeedback.setText("");
+        cardSuggestions.setVisibility(View.GONE);
+        buttonRecipes.setVisibility(View.GONE);
+        inputSteps.setError(null);
+        inputCaloriesIntake.setError(null);
+        inputCaloriesBurnt.setError(null);
         if (record != null) {
+            recordStatus.setText("Saved record for this date");
+            inputSteps.setText(record[3] < 0 ? "" : String.valueOf((int) record[3]));
             inputCaloriesIntake.setText(formatNumber(record[0]));
             inputCaloriesBurnt.setText(formatNumber(record[1]));
             selectWaterOption(record[2]);
             showBalance(record[0], record[1]);
             buttonSave.setVisibility(View.VISIBLE);
         } else {
+            recordStatus.setText("No saved record for this date");
+            inputSteps.setText("");
             inputCaloriesIntake.setText("");
             inputCaloriesBurnt.setText("");
             inputWaterIntakeSpinner.setSelection(0);
@@ -284,6 +311,72 @@ public class HealthTracker extends AppCompatActivity {
             buttonRecipes.setVisibility(View.GONE);
             buttonSave.setVisibility(View.GONE);
         }
+    }
+
+    private Integer parseSteps() {
+        try {
+            int steps = Integer.parseInt(inputSteps.getText().toString().trim());
+            if (steps >= 0) {
+                inputSteps.setError(null);
+                return steps;
+            }
+        } catch (NumberFormatException ignored) { }
+        inputSteps.setError("Enter a whole number of steps (0 or more)");
+        return null;
+    }
+
+    private void showSavedDates(boolean compare) {
+        java.util.ArrayList<String> dates = dbHelper.getSavedDates(currentUsername);
+        String selected = dbDateFormat.format(selectedDate.getTime());
+        if (compare) {
+            if (dbHelper.getRecord(currentUsername, selected) == null) {
+                Toast.makeText(this, "Select a saved date first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            dates.remove(selected);
+        }
+        if (dates.isEmpty()) {
+            Toast.makeText(this, compare ? "No other saved dates" : "No saved records yet",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(compare ? "Compare with saved date" : "Choose a saved date")
+                .setItems(dates.toArray(new String[0]), (dialog, which) -> {
+                    String date = dates.get(which);
+                    if (compare) {
+                        showComparison(selected, date);
+                    } else {
+                        String[] parts = date.split("-");
+                        selectedDate.set(Integer.parseInt(parts[0]),
+                                Integer.parseInt(parts[1]) - 1, Integer.parseInt(parts[2]));
+                        updateDateLabel();
+                        loadRecordForSelectedDate();
+                    }
+                }).show();
+    }
+
+    private void showComparison(String firstDate, String secondDate) {
+        double[] first = dbHelper.getRecord(currentUsername, firstDate);
+        double[] second = dbHelper.getRecord(currentUsername, secondDate);
+        if (first == null || second == null) return;
+        String[] labels = {"Calories consumed (kcal)", "Calories burned (kcal)",
+                "Water (L)", "Steps"};
+        StringBuilder result = new StringBuilder(firstDate + " → " + secondDate);
+        for (int i = 0; i < labels.length; i++) {
+            result.append("\n\n").append(labels[i]).append(": ");
+            if (i == 3 && (first[i] < 0 || second[i] < 0)) {
+                result.append("Not recorded for one or both dates");
+            } else {
+                double difference = second[i] - first[i];
+                result.append(formatNumber(first[i])).append(" → ")
+                        .append(formatNumber(second[i])).append(" (change: ")
+                        .append(difference > 0 ? "+" : "")
+                        .append(formatNumber(difference)).append(")");
+            }
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Saved record comparison")
+                .setMessage(result.toString()).setPositiveButton("Close", null).show();
     }
 
     private void selectWaterOption(double litres) {
@@ -303,11 +396,7 @@ public class HealthTracker extends AppCompatActivity {
 
     private String getSignedInUsername() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String username = prefs.getString("username", null);
-        if (username == null || username.isEmpty()) {
-            username = prefs.getString("name", "User");
-        }
-        return username;
+        return prefs.getString("username", null);
     }
 
     private String formatNumber(double value) {

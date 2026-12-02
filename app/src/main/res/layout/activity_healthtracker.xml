@@ -24,7 +24,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Track your daily calories and water intake"
+            android:text="Track your daily calories, water intake and steps"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
@@ -148,6 +148,42 @@
                 android:paddingEnd="12dp"
                 android:prompt="@string/select_water_intake" />
         </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Daily step count"
+            android:textColor="@color/text_primary"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/input_steps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:hint="Enter steps (e.g. 5000)"
+            android:inputType="number"
+            android:textColor="@color/text_primary" />
+
+        <TextView
+            android:id="@+id/record_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/text_primary" />
+
+        <Button
+            android:id="@+id/button_saved_dates"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="View saved dates" />
+
+        <Button
+            android:id="@+id/button_compare_dates"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Compare saved records" />
 
         <Button
             android:id="@+id/button_submit"

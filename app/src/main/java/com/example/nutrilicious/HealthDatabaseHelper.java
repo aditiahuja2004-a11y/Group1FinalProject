@@ -15,7 +15,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class HealthDatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "nutrilicious.db";
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
 
     public static final String TABLE_HEALTH_RECORDS = "health_records";
     public static final String COLUMN_RECORD_ID = "record_id";
@@ -25,6 +25,8 @@ public class HealthDatabaseHelper extends SQLiteOpenHelper {
     public static final String COLUMN_CALORIES_BURNT = "calories_burnt";
     public static final String COLUMN_WATER_INTAKE = "water_intake_litres";
 
+    public static final String COLUMN_STEPS = "step_count";
+
     private static final String CREATE_TABLE =
             "CREATE TABLE " + TABLE_HEALTH_RECORDS + " (" +
                     COLUMN_RECORD_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -33,6 +35,7 @@ public class HealthDatabaseHelper extends SQLiteOpenHelper {
                     COLUMN_CALORIES_INTAKE + " REAL NOT NULL, " +
                     COLUMN_CALORIES_BURNT + " REAL NOT NULL, " +
                     COLUMN_WATER_INTAKE + " REAL NOT NULL, " +
+                    COLUMN_STEPS + " INTEGER, " +
                     "UNIQUE(" + COLUMN_USERNAME + ", " + COLUMN_RECORD_DATE + ")" +
                     ")";
 
@@ -47,8 +50,10 @@ public class HealthDatabaseHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_HEALTH_RECORDS);
-        onCreate(db);
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE " + TABLE_HEALTH_RECORDS +
+                    " ADD COLUMN " + COLUMN_STEPS + " INTEGER");
+        }
     }
 
     /**
@@ -59,7 +64,8 @@ public class HealthDatabaseHelper extends SQLiteOpenHelper {
      */
     public boolean saveRecord(String username, String recordDate,
                               double caloriesIntake, double caloriesBurnt,
-                              double waterIntakeLitres) {
+                              double waterIntakeLitres, int steps) {
+        if (username == null || username.trim().isEmpty() || steps < 0) return false;
         SQLiteDatabase db = getWritableDatabase();
         ContentValues values = new ContentValues();
         values.put(COLUMN_USERNAME, username);
@@ -67,6 +73,7 @@ public class HealthDatabaseHelper extends SQLiteOpenHelper {
         values.put(COLUMN_CALORIES_INTAKE, caloriesIntake);
         values.put(COLUMN_CALORIES_BURNT, caloriesBurnt);
         values.put(COLUMN_WATER_INTAKE, waterIntakeLitres);
+        values.put(COLUMN_STEPS, steps);
 
         long rowId = db.insertWithOnConflict(TABLE_HEALTH_RECORDS, null, values,
                 SQLiteDatabase.CONFLICT_REPLACE);
@@ -74,15 +81,30 @@ public class HealthDatabaseHelper extends SQLiteOpenHelper {
         return rowId != -1;
     }
 
+    public java.util.ArrayList<String> getSavedDates(String username) {
+        java.util.ArrayList<String> dates = new java.util.ArrayList<>();
+        if (username == null || username.trim().isEmpty()) return dates;
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor cursor = db.query(TABLE_HEALTH_RECORDS,
+                new String[]{COLUMN_RECORD_DATE}, COLUMN_USERNAME + " = ?",
+                new String[]{username}, null, null, COLUMN_RECORD_DATE + " DESC")) {
+            while (cursor.moveToNext()) dates.add(cursor.getString(0));
+        } finally {
+            db.close();
+        }
+        return dates;
+    }
+
     /**
      * Returns the saved record for a user and date, or null if there is none.
      *
-     * @return double array {caloriesIntake, caloriesBurnt, waterIntakeLitres}, or null
+     * @return double array {caloriesIntake, caloriesBurnt, waterIntakeLitres, steps (-1 if not recorded)}, or null
      */
     public double[] getRecord(String username, String recordDate) {
+        if (username == null || username.trim().isEmpty()) return null;
         SQLiteDatabase db = getReadableDatabase();
         Cursor cursor = db.query(TABLE_HEALTH_RECORDS,
-                new String[]{COLUMN_CALORIES_INTAKE, COLUMN_CALORIES_BURNT, COLUMN_WATER_INTAKE},
+                new String[]{COLUMN_CALORIES_INTAKE, COLUMN_CALORIES_BURNT, COLUMN_WATER_INTAKE, COLUMN_STEPS},
                 COLUMN_USERNAME + " = ? AND " + COLUMN_RECORD_DATE + " = ?",
                 new String[]{username, recordDate},
                 null, null, null);
@@ -92,7 +114,8 @@ public class HealthDatabaseHelper extends SQLiteOpenHelper {
             record = new double[]{
                     cursor.getDouble(0),
                     cursor.getDouble(1),
-                    cursor.getDouble(2)
+                    cursor.getDouble(2),
+                    cursor.isNull(3) ? -1 : cursor.getInt(3)
             };
         }
         cursor.close();
