@@ -1,4 +1,3 @@
-
 package com.example.nutrilicious;
 
 import android.content.ContentValues;
@@ -8,16 +7,12 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import org.json.JSONArray;
 import org.json.JSONException;
+import java.util.ArrayList;
 
-/**
- * Secure health record storage using AES-256-GCM.
- * Supports calories, water, blood pressure and steps.
- */
+/** Encrypted health measurements, with the daily-save and comparison APIs. */
 public class HealthDatabaseHelper extends SQLiteOpenHelper {
-
     private static final String DATABASE_NAME = "nutrilicious.db";
-    private static final int DATABASE_VERSION = 4;
-
+    private static final int DATABASE_VERSION = 5;
     public static final String TABLE_HEALTH_RECORDS = "health_records";
     public static final String COLUMN_RECORD_ID = "record_id";
     public static final String COLUMN_USERNAME = "username";
@@ -28,273 +23,192 @@ public class HealthDatabaseHelper extends SQLiteOpenHelper {
     public static final String COLUMN_SYSTOLIC = "systolic";
     public static final String COLUMN_DIASTOLIC = "diastolic";
     public static final String COLUMN_STEPS = "steps";
-
     private static final String PAYLOAD = "encrypted_measurements";
+    private static final String WHERE_RECORD = COLUMN_USERNAME + " = ? AND " + COLUMN_RECORD_DATE + " = ?";
+    private static final String CREATE_TABLE = "CREATE TABLE health_records (record_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+            "username TEXT NOT NULL, record_date TEXT NOT NULL, encrypted_measurements TEXT NOT NULL, UNIQUE(username, record_date))";
 
-    private static final String CREATE_TABLE =
-            "CREATE TABLE health_records (" +
-            "record_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-            "username TEXT NOT NULL, " +
-            "record_date TEXT NOT NULL, " +
-            "encrypted_measurements TEXT NOT NULL, " +
-            "UNIQUE(username, record_date))";
+    public HealthDatabaseHelper(Context context) { super(context, DATABASE_NAME, null, DATABASE_VERSION); }
 
-    public HealthDatabaseHelper(Context context) {
-        super(context, DATABASE_NAME, null, DATABASE_VERSION);
-    }
-
-    @Override
-    public void onConfigure(SQLiteDatabase db) {
+    @Override public void onConfigure(SQLiteDatabase db) {
         super.onConfigure(db);
-        try (Cursor cursor = db.rawQuery(
-                "PRAGMA secure_delete=ON", null)) {
-            cursor.moveToFirst();
-        }
+        try (Cursor c = db.rawQuery("PRAGMA secure_delete=ON", null)) { c.moveToFirst(); }
     }
 
-    @Override
-    public void onCreate(SQLiteDatabase db) {
-        db.execSQL(CREATE_TABLE);
-    }
+    @Override public void onCreate(SQLiteDatabase db) { db.execSQL(CREATE_TABLE); }
 
-    @Override
-    public void onUpgrade(SQLiteDatabase db,
-                          int oldVersion, int newVersion) {
-
-        if (oldVersion >= 4 || newVersion != 4) {
-            throw new IllegalStateException(
-                    "Unsupported health database migration");
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 1 || oldVersion >= 5 || newVersion != 5) {
+            throw new IllegalStateException("Unsupported health database migration");
         }
-
-        db.execSQL("ALTER TABLE health_records " +
-                "RENAME TO health_records_legacy");
-
+        // SQLiteOpenHelper runs this upgrade transactionally. Preserve IDs and all measurements.
+        db.execSQL("ALTER TABLE health_records RENAME TO health_records_legacy");
         onCreate(db);
-
-        try (Cursor c = db.query(
-                "health_records_legacy",
-                null, null, null, null, null, null)) {
-
+        try (Cursor c = db.query("health_records_legacy", null, null, null, null, null, null)) {
             while (c.moveToNext()) {
-
-                String user = c.getString(
-                        c.getColumnIndexOrThrow(COLUMN_USERNAME));
-
-                String date = c.getString(
-                        c.getColumnIndexOrThrow(COLUMN_RECORD_DATE));
-
+                String user = c.getString(c.getColumnIndexOrThrow(COLUMN_USERNAME));
+                String date = c.getString(c.getColumnIndexOrThrow(COLUMN_RECORD_DATE));
                 double[] data;
-
-                int encryptedIndex = c.getColumnIndex(PAYLOAD);
-
-                if (encryptedIndex >= 0) {
-                    data = decode(
-                            c.getString(encryptedIndex), user, date);
+                int encrypted = c.getColumnIndex(PAYLOAD);
+                if (encrypted >= 0) {
+                    data = decode(c.getString(encrypted), user, date);
                 } else {
-                    data = new double[]{
-                            readNumber(c, COLUMN_CALORIES_INTAKE),
-                            readNumber(c, COLUMN_CALORIES_BURNT),
-                            readNumber(c, COLUMN_WATER_INTAKE),
-                            readNumber(c, COLUMN_SYSTOLIC),
-                            readNumber(c, COLUMN_DIASTOLIC),
-                            readNumber(c, COLUMN_STEPS)
-                    };
+                    data = new double[]{readNumber(c, COLUMN_CALORIES_INTAKE),
+                            readNumber(c, COLUMN_CALORIES_BURNT), readNumber(c, COLUMN_WATER_INTAKE),
+                            readNumber(c, COLUMN_SYSTOLIC), readNumber(c, COLUMN_DIASTOLIC), readLegacySteps(c)};
                 }
-
-                ContentValues values = values(user, date, data);
-
-                values.put(COLUMN_RECORD_ID, c.getLong(
-                        c.getColumnIndexOrThrow(COLUMN_RECORD_ID)));
-
-                db.insertOrThrow(TABLE_HEALTH_RECORDS, null, values);
+                ContentValues row = values(user, date, data);
+                row.put(COLUMN_RECORD_ID, c.getLong(c.getColumnIndexOrThrow(COLUMN_RECORD_ID)));
+                db.insertOrThrow(TABLE_HEALTH_RECORDS, null, row);
             }
         }
-
         db.execSQL("DROP TABLE health_records_legacy");
     }
 
-    private static double readNumber(Cursor cursor, String column) {
-        int index = cursor.getColumnIndex(column);
-        return index >= 0 ? cursor.getDouble(index) : 0;
+    private static double readNumber(Cursor c, String name) {
+        int i = c.getColumnIndex(name);
+        return i < 0 || c.isNull(i) ? 0 : c.getDouble(i);
+    }
+
+    private static double readLegacySteps(Cursor c) {
+        int i = c.getColumnIndex(COLUMN_STEPS);
+        if (i < 0) i = c.getColumnIndex("step_count");
+        return i < 0 || c.isNull(i) ? -1 : c.getDouble(i);
+    }
+
+    private static boolean validKey(String user, String date) {
+        return user != null && !user.trim().isEmpty() && date != null && !date.trim().isEmpty();
     }
 
     private static String context(String user, String date) {
         return "health:" + user.length() + ":" + user + ":" + date;
     }
 
-    private static ContentValues values(
-            String user, String date, double[] data) {
+    private static double[] emptyRecord() { return new double[]{0, 0, 0, 0, 0, -1}; }
 
+    private static ContentValues values(String user, String date, double[] data) {
         try {
             JSONArray measurements = new JSONArray();
-
-            for (double value : data) {
-                measurements.put(value);
-            }
-
-            ContentValues values = new ContentValues();
-            values.put(COLUMN_USERNAME, user);
-            values.put(COLUMN_RECORD_DATE, date);
-
-            values.put(PAYLOAD, SecureData.encrypt(
-                    measurements.toString(), context(user, date)));
-
-            return values;
-
-        } catch (JSONException e) {
-            throw new IllegalArgumentException(
-                    "Invalid health measurement", e);
-        }
+            for (double n : data) measurements.put(n);
+            ContentValues row = new ContentValues();
+            row.put(COLUMN_USERNAME, user);
+            row.put(COLUMN_RECORD_DATE, date);
+            row.put(PAYLOAD, SecureData.encrypt(measurements.toString(), context(user, date)));
+            return row;
+        } catch (JSONException e) { throw new IllegalArgumentException("Invalid health measurement", e); }
     }
 
-    private static double[] decode(
-            String encrypted, String user, String date) {
-
+    private static double[] decode(String encrypted, String user, String date) {
         try {
-            JSONArray array = new JSONArray(
-                    SecureData.decrypt(encrypted, context(user, date)));
-
-            if (array.length() != 3 && array.length() != 6) {
-                throw new IllegalStateException(
-                        "Invalid health record length");
-            }
-
-            double[] data = new double[6];
-
-            for (int i = 0; i < array.length(); i++) {
-                data[i] = array.getDouble(i);
-            }
-
+            JSONArray a = new JSONArray(SecureData.decrypt(encrypted, context(user, date)));
+            if (a.length() != 3 && a.length() != 6) throw new IllegalStateException("Invalid health record length");
+            double[] data = emptyRecord();
+            for (int i = 0; i < a.length(); i++) data[i] = a.getDouble(i);
             return data;
+        } catch (JSONException e) { throw new IllegalStateException("Invalid health record", e); }
+    }
 
-        } catch (JSONException e) {
-            throw new IllegalStateException(
-                    "Invalid health record", e);
+    private double[] readRecord(SQLiteDatabase db, String user, String date) {
+        try (Cursor c = db.query(TABLE_HEALTH_RECORDS, new String[]{PAYLOAD}, WHERE_RECORD,
+                new String[]{user, date}, null, null, null)) {
+            return c.moveToFirst() ? decode(c.getString(0), user, date) : null;
         }
     }
 
-    private double[] readRecord(
-            SQLiteDatabase db, String username, String date) {
-
-        try (Cursor cursor = db.query(
-                TABLE_HEALTH_RECORDS,
-                new String[]{PAYLOAD},
-                COLUMN_USERNAME + " = ? AND " +
-                        COLUMN_RECORD_DATE + " = ?",
-                new String[]{username, date},
-                null, null, null)) {
-
-            if (!cursor.moveToFirst()) {
-                return null;
-            }
-
-            return decode(cursor.getString(0), username, date);
-        }
-    }
-
-    private boolean updateMeasurements(
-            String username, String date,
-            int offset, double... measurements) {
-
-        SQLiteDatabase db = getWritableDatabase();
-
-        db.beginTransaction();
-
+    // Preserve Jimmy's atomic upsert, with encryption instead of plaintext columns.
+    private boolean upsert(String user, String date, ContentValues changes) {
+        if (!validKey(user, date)) return false;
         try {
-            double[] data = readRecord(db, username, date);
+            SQLiteDatabase db = getWritableDatabase();
+            db.beginTransaction();
+            try {
+                double[] data = readRecord(db, user, date);
+                if (data == null) data = emptyRecord();
+                String[] fields = {COLUMN_CALORIES_INTAKE, COLUMN_CALORIES_BURNT, COLUMN_WATER_INTAKE,
+                        COLUMN_SYSTOLIC, COLUMN_DIASTOLIC, COLUMN_STEPS};
+                for (int i = 0; i < fields.length; i++) {
+                    if (changes.containsKey(fields[i])) data[i] = changes.getAsDouble(fields[i]);
+                }
+                ContentValues row = values(user, date, data);
+                int updated = db.update(TABLE_HEALTH_RECORDS, row, WHERE_RECORD, new String[]{user, date});
+                if (updated == 0) db.insertOrThrow(TABLE_HEALTH_RECORDS, null, row);
+                db.setTransactionSuccessful();
+                return true;
+            } finally { db.endTransaction(); }
+        } catch (RuntimeException e) { return false; }
+    }
 
-            if (data == null) {
-                data = new double[6];
-            }
-
-            System.arraycopy(measurements, 0, data,
-                    offset, measurements.length);
-
-            ContentValues values = values(username, date, data);
-
-            int updated = db.update(
-                    TABLE_HEALTH_RECORDS,
-                    values,
-                    COLUMN_USERNAME + " = ? AND " +
-                            COLUMN_RECORD_DATE + " = ?",
-                    new String[]{username, date});
-
-            if (updated == 0) {
-                db.insertOrThrow(
-                        TABLE_HEALTH_RECORDS, null, values);
-            }
-
-            db.setTransactionSuccessful();
-            return true;
-
-        } catch (RuntimeException e) {
-            return false;
-
-        } finally {
-            db.endTransaction();
+    public boolean saveDailyRecord(String username, String date, double intake, double burnt,
+                                   double water, int steps, Integer systolic, Integer diastolic) {
+        if (!validKey(username, date) || steps < 0 || steps > 1000000) return false;
+        ContentValues changes = new ContentValues();
+        changes.put(COLUMN_CALORIES_INTAKE, intake);
+        changes.put(COLUMN_CALORIES_BURNT, burnt);
+        changes.put(COLUMN_WATER_INTAKE, water);
+        changes.put(COLUMN_STEPS, steps);
+        if (systolic != null && diastolic != null) {
+            if (systolic <= diastolic || diastolic <= 0) return false;
+            changes.put(COLUMN_SYSTOLIC, systolic);
+            changes.put(COLUMN_DIASTOLIC, diastolic);
         }
+        return upsert(username, date, changes);
     }
 
-    // Save calories and water without overwriting BP or steps.
-    public boolean saveRecord(
-            String username, String recordDate,
-            double caloriesIntake, double caloriesBurnt,
-            double waterIntakeLitres) {
-
-        return updateMeasurements(
-                username, recordDate, 0,
-                caloriesIntake, caloriesBurnt, waterIntakeLitres);
+    public boolean saveRecord(String username, String date, double intake, double burnt, double water) {
+        ContentValues changes = new ContentValues();
+        changes.put(COLUMN_CALORIES_INTAKE, intake);
+        changes.put(COLUMN_CALORIES_BURNT, burnt);
+        changes.put(COLUMN_WATER_INTAKE, water);
+        return upsert(username, date, changes);
     }
 
-    // Save blood pressure without overwriting other measurements.
-    public boolean saveBloodPressure(
-            String username, String recordDate,
-            int systolic, int diastolic) {
-
-        return updateMeasurements(
-                username, recordDate, 3, systolic, diastolic);
+    public boolean saveRecord(String username, String date, double intake, double burnt, double water, int steps) {
+        return saveDailyRecord(username, date, intake, burnt, water, steps, null, null);
     }
 
-    // Retrieve blood pressure.
-    public int[] getBloodPressure(
-            String username, String recordDate) {
+    public boolean saveBloodPressure(String username, String date, int systolic, int diastolic) {
+        if (systolic <= diastolic || diastolic <= 0) return false;
+        ContentValues changes = new ContentValues();
+        changes.put(COLUMN_SYSTOLIC, systolic);
+        changes.put(COLUMN_DIASTOLIC, diastolic);
+        return upsert(username, date, changes);
+    }
 
-        double[] data = readRecord(
-                getReadableDatabase(), username, recordDate);
-
-        if (data == null || data[3] <= 0 || data[4] <= 0) {
-            return null;
-        }
-
+    public int[] getBloodPressure(String username, String date) {
+        if (!validKey(username, date)) return null;
+        double[] data = readRecord(getReadableDatabase(), username, date);
+        if (data == null || data[3] <= 0 || data[4] <= 0) return null;
         return new int[]{(int) data[3], (int) data[4]};
     }
 
-    // Save steps without overwriting other measurements.
-    public boolean saveStepCount(
-            String username, String recordDate, int steps) {
-
-        return updateMeasurements(
-                username, recordDate, 5, steps);
+    public boolean saveStepCount(String username, String date, int steps) {
+        if (steps < 0 || steps > 1000000) return false;
+        ContentValues changes = new ContentValues();
+        changes.put(COLUMN_STEPS, steps);
+        return upsert(username, date, changes);
     }
 
-    // Retrieve step count.
-    public Integer getStepCount(
-            String username, String recordDate) {
-
-        double[] data = readRecord(
-                getReadableDatabase(), username, recordDate);
-
-        return data == null ? null : (int) data[5];
+    public Integer getStepCount(String username, String date) {
+        if (!validKey(username, date)) return null;
+        double[] data = readRecord(getReadableDatabase(), username, date);
+        return data == null || data[5] < 0 ? null : (int) data[5];
     }
 
-    // Retrieve calories and water.
-    public double[] getRecord(
-            String username, String recordDate) {
+    // Four values in the order expected by the latest health comparison UI.
+    public double[] getRecord(String username, String date) {
+        if (!validKey(username, date)) return null;
+        double[] data = readRecord(getReadableDatabase(), username, date);
+        return data == null ? null : new double[]{data[0], data[1], data[2], data[5]};
+    }
 
-        double[] data = readRecord(
-                getReadableDatabase(), username, recordDate);
-
-        return data == null ? null :
-                new double[]{data[0], data[1], data[2]};
+    public ArrayList<String> getSavedDates(String username) {
+        ArrayList<String> dates = new ArrayList<>();
+        if (username == null || username.trim().isEmpty()) return dates;
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor c = db.query(TABLE_HEALTH_RECORDS, new String[]{COLUMN_RECORD_DATE},
+                COLUMN_USERNAME + " = ?", new String[]{username}, null, null, COLUMN_RECORD_DATE + " DESC")) {
+            while (c.moveToNext()) dates.add(c.getString(0));
+        }
+        return dates;
     }
 }

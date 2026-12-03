@@ -21,6 +21,7 @@ public class HealthTracker extends AppCompatActivity {
 
     private static final double WATER_IDEAL_LITRES = 3.5;
 
+    private TextView recordStatus;
     private EditText inputCaloriesIntake;
     private EditText inputCaloriesBurnt;
     private EditText inputSystolic;
@@ -53,6 +54,7 @@ public class HealthTracker extends AppCompatActivity {
         if (!AccountStore.requireSession(this)) return;
         setContentView(R.layout.activity_healthtracker);
 
+        recordStatus = findViewById(R.id.record_status);
         inputCaloriesIntake = findViewById(R.id.input_calories_intake);
         inputCaloriesBurnt = findViewById(R.id.input_calories_burnt);
 
@@ -87,7 +89,11 @@ public class HealthTracker extends AppCompatActivity {
 
         dbHelper = new HealthDatabaseHelper(this);
         currentUsername = getSignedInUsername();
-
+        if (currentUsername == null || currentUsername.trim().isEmpty()) {
+            Toast.makeText(this, "Please sign in to access health records", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         selectedDate = Calendar.getInstance();
         updateDateLabel();
 
@@ -118,7 +124,10 @@ public class HealthTracker extends AppCompatActivity {
 
         inputWaterIntakeSpinner.setAdapter(adapter);
 
-        // Load saved records for selected date
+        findViewById(R.id.button_saved_dates).setOnClickListener(v -> showSavedDates(false));
+        findViewById(R.id.button_compare_dates).setOnClickListener(v -> showSavedDates(true));
+
+        // If today already has a saved entry, show it
         loadRecordForSelectedDate();
 
         // Date selection
@@ -241,89 +250,30 @@ public class HealthTracker extends AppCompatActivity {
             double waterIntake =
                     parseWaterIntake(waterIntakeStr);
 
-            // Validate blood pressure
-            Integer systolic = parseBloodPressure(
-                    inputSystolic,
-                    "Systolic pressure",
-                    50,
-                    300
-            );
-
-            Integer diastolic = parseBloodPressure(
-                    inputDiastolic,
-                    "Diastolic pressure",
-                    30,
-                    200
-            );
-
-            if (systolic == null || diastolic == null) {
-
-                Toast.makeText(
-                        HealthTracker.this,
-                        "Please enter valid blood pressure readings.",
-                        Toast.LENGTH_SHORT
-                ).show();
-
-                return;
+            Integer systolic = null, diastolic = null;
+            boolean hasBP = !inputSystolic.getText().toString().trim().isEmpty()
+                    || !inputDiastolic.getText().toString().trim().isEmpty();
+            if (hasBP) {
+                systolic = parseBloodPressure(inputSystolic, "Systolic pressure", 50, 300);
+                diastolic = parseBloodPressure(inputDiastolic, "Diastolic pressure", 30, 200);
+                if (systolic == null || diastolic == null) return;
+                if (systolic <= diastolic) {
+                    inputDiastolic.setError("Diastolic pressure must be lower than systolic pressure");
+                    return;
+                }
             }
-
-            if (systolic <= diastolic) {
-
-                inputDiastolic.setError(
-                        "Diastolic pressure must be lower than systolic pressure"
-                );
-
-                return;
-            }
-
-            // Validate step count
             Integer steps = parseStepCount();
-
-            if (steps == null) {
-
-                Toast.makeText(
-                        HealthTracker.this,
-                        "Please enter a valid step count.",
-                        Toast.LENGTH_SHORT
-                ).show();
-
-                return;
-            }
-
-            String recordDate =
-                    dbDateFormat.format(selectedDate.getTime());
-
-            // Save calories and water
-            boolean saved = dbHelper.saveRecord(
-                    currentUsername,
-                    recordDate,
-                    caloriesIntake,
-                    caloriesBurnt,
-                    waterIntake
-            );
-
-            // Save blood pressure
-            boolean bpSaved = dbHelper.saveBloodPressure(
-                    currentUsername,
-                    recordDate,
-                    systolic,
-                    diastolic
-            );
-
-            // Save daily steps
-            boolean stepsSaved = dbHelper.saveStepCount(
-                    currentUsername,
-                    recordDate,
-                    steps
-            );
-
-            if (saved && bpSaved && stepsSaved) {
-
+            if (steps == null) return;
+            String recordDate = dbDateFormat.format(selectedDate.getTime());
+            boolean saved = dbHelper.saveDailyRecord(currentUsername, recordDate,
+                    caloriesIntake, caloriesBurnt, waterIntake, steps, systolic, diastolic);
+            if (saved) {
+                recordStatus.setText("Saved record for this date");
                 showBalance(caloriesIntake, caloriesBurnt);
 
                 Toast.makeText(
                         HealthTracker.this,
-                        "Health records, BP and steps saved for "
+                        "Health record saved for "
                                 + displayDateFormat.format(selectedDate.getTime()),
                         Toast.LENGTH_LONG
                 ).show();
@@ -359,9 +309,7 @@ public class HealthTracker extends AppCompatActivity {
             field.setError("Enter a valid number");
             return null;
         }
-
-        if (value < 0) {
-
+        if (Double.isNaN(value) || Double.isInfinite(value) || value < 0) {
             field.setError(label + " cannot be negative");
             return null;
         }
@@ -554,87 +502,102 @@ public class HealthTracker extends AppCompatActivity {
 
     // Load saved records for selected date
     private void loadRecordForSelectedDate() {
-        String recordDate = dbDateFormat.format(selectedDate.getTime());
-
+        String date = dbDateFormat.format(selectedDate.getTime());
         double[] record;
-        int[] bpRecord;
-        Integer savedSteps;
-
+        int[] bp;
+        Integer steps;
         try {
-            record = dbHelper.getRecord(currentUsername, recordDate);
-            bpRecord = dbHelper.getBloodPressure(currentUsername, recordDate);
-            savedSteps = dbHelper.getStepCount(currentUsername, recordDate);
+            record = dbHelper.getRecord(currentUsername, date);
+            bp = dbHelper.getBloodPressure(currentUsername, date);
+            steps = dbHelper.getStepCount(currentUsername, date);
         } catch (RuntimeException e) {
-            Toast.makeText(this, "Could not read encrypted health records",
-                    Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Could not read encrypted health records", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
-        if (record != null) {
-
-            inputCaloriesIntake.setText(
-                    formatNumber(record[0])
-            );
-
-            inputCaloriesBurnt.setText(
-                    formatNumber(record[1])
-            );
-
-            selectWaterOption(record[2]);
-
-            showBalance(record[0], record[1]);
-
-            buttonSave.setVisibility(View.VISIBLE);
-
-        } else {
-
+        outputFeedback.setText("");
+        cardSuggestions.setVisibility(View.GONE);
+        buttonRecipes.setVisibility(View.GONE);
+        for (EditText field : new EditText[]{inputCaloriesIntake, inputCaloriesBurnt,
+                inputStepCount, inputSystolic, inputDiastolic}) field.setError(null);
+        recordStatus.setText(record == null ? "No saved record for this date" : "Saved record for this date");
+        if (record == null) {
             inputCaloriesIntake.setText("");
             inputCaloriesBurnt.setText("");
-
             inputWaterIntakeSpinner.setSelection(0);
-
             outputBalance.setVisibility(View.GONE);
-            outputFeedback.setText("");
-
-            cardSuggestions.setVisibility(View.GONE);
-            buttonRecipes.setVisibility(View.GONE);
-
             buttonSave.setVisibility(View.GONE);
-        }
-
-        // Load saved blood pressure independently
-
-        if (bpRecord != null) {
-
-            inputSystolic.setText(
-                    String.valueOf(bpRecord[0])
-            );
-
-            inputDiastolic.setText(
-                    String.valueOf(bpRecord[1])
-            );
-
-            buttonSave.setVisibility(View.VISIBLE);
-
         } else {
-
-            inputSystolic.setText("");
-            inputDiastolic.setText("");
-        }
-
-        // Load saved step count independently
-
-        if (savedSteps != null) {
-
-            inputStepCount.setText(
-                    String.valueOf(savedSteps)
-            );
-
+            inputCaloriesIntake.setText(formatNumber(record[0]));
+            inputCaloriesBurnt.setText(formatNumber(record[1]));
+            selectWaterOption(record[2]);
+            showBalance(record[0], record[1]);
             buttonSave.setVisibility(View.VISIBLE);
+        }
+        inputSystolic.setText(bp == null ? "" : String.valueOf(bp[0]));
+        inputDiastolic.setText(bp == null ? "" : String.valueOf(bp[1]));
+        inputStepCount.setText(steps == null ? "" : String.valueOf(steps));
+    }
 
-        } else {
+    private void showSavedDates(boolean compare) {
+        try {
+            java.util.ArrayList<String> dates = dbHelper.getSavedDates(currentUsername);
+            String selected = dbDateFormat.format(selectedDate.getTime());
+            if (compare) {
+                if (dbHelper.getRecord(currentUsername, selected) == null) {
+                    Toast.makeText(this, "Select a saved date first", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                dates.remove(selected);
+            }
+            if (dates.isEmpty()) {
+                Toast.makeText(this, compare ? "No other saved dates" : "No saved records yet",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle(compare ? "Compare with saved date" : "Choose a saved date")
+                    .setItems(dates.toArray(new String[0]), (dialog, which) -> {
+                        String date = dates.get(which);
+                        if (compare) {
+                            showComparison(selected, date);
+                        } else {
+                            String[] parts = date.split("-");
+                            selectedDate.set(Integer.parseInt(parts[0]),
+                                    Integer.parseInt(parts[1]) - 1, Integer.parseInt(parts[2]));
+                            updateDateLabel();
+                            loadRecordForSelectedDate();
+                        }
+                    }).show();
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Could not read encrypted health records", Toast.LENGTH_LONG).show();
+        }
+    }
 
-            inputStepCount.setText("");
+    private void showComparison(String firstDate, String secondDate) {
+        try {
+            double[] first = dbHelper.getRecord(currentUsername, firstDate);
+            double[] second = dbHelper.getRecord(currentUsername, secondDate);
+            if (first == null || second == null) return;
+            String[] labels = {"Calories consumed (kcal)", "Calories burned (kcal)",
+                    "Water (L)", "Steps"};
+            StringBuilder result = new StringBuilder(firstDate + " → " + secondDate);
+            for (int i = 0; i < labels.length; i++) {
+                result.append("\n\n").append(labels[i]).append(": ");
+                if (i == 3 && (first[i] < 0 || second[i] < 0)) {
+                    result.append("Not recorded for one or both dates");
+                } else {
+                    double difference = second[i] - first[i];
+                    result.append(formatNumber(first[i])).append(" → ")
+                            .append(formatNumber(second[i])).append(" (change: ")
+                            .append(difference > 0 ? "+" : "")
+                            .append(formatNumber(difference)).append(")");
+                }
+            }
+            new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Saved record comparison")
+                    .setMessage(result.toString()).setPositiveButton("Close", null).show();
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Could not read encrypted health records", Toast.LENGTH_LONG).show();
         }
     }
 

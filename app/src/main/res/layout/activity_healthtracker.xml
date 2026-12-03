@@ -253,6 +253,24 @@
                 android:textColorHint="@color/text_secondary"
                 android:textSize="16sp" />
         </LinearLayout>
+        <TextView
+            android:id="@+id/record_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/text_primary" />
+
+        <Button
+            android:id="@+id/button_saved_dates"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="View saved dates" />
+
+        <Button
+            android:id="@+id/button_compare_dates"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Compare saved records" />
 
         <Button
             android:id="@+id/button_submit"
