@@ -18,6 +18,7 @@ public class HomePage extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!AccountStore.requireSession(this)) return;
         setContentView(R.layout.activity_home_page);
         ImageButton exerciseButton = findViewById(R.id.exercise_button);
         exerciseButton.setOnClickListener(v ->
@@ -50,20 +51,13 @@ public class HomePage extends AppCompatActivity {
 
 
 
-        Intent intent = getIntent();
-        String username = intent.getStringExtra("user");
-        if (username == null || username.isEmpty()) {
-            username = getSharedPreferences("MyPrefs", MODE_PRIVATE).getString("name", null);
-        }
-
-
-
         TextView userTextView = findViewById(R.id.user);
-        if (username != null && !username.isEmpty()) {
-            userTextView.setText("Hey " + username);
-        } else {
-            userTextView.setText("Hey User");
-        }
+        try { userTextView.setText("Hey " + AccountStore.profile(this).optString("name", AccountStore.username())); }
+        catch (RuntimeException e) { AccountStore.signOut(); AccountStore.requireSession(this); return; }
+        findViewById(R.id.logout_button).setOnClickListener(v -> {
+            AccountStore.signOut();
+            AccountStore.requireSession(this);
+        });
 
         ArrayList<genremodel> arrayList = new ArrayList<>();
         arrayList.add(new genremodel(R.drawable.breakfastimg, "Breakfast", getBreakfastRecipes()));

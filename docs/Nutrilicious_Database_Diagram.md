@@ -82,3 +82,7 @@ erDiagram
 - This is an *initial* structure meant to mirror the current code. Possible future
   additions: user-favourite recipes, per-user exercise plans, and a separate table for
   recipe ingredients.
+
+## Security update (implementation)
+
+The original diagram above is conceptual. The current physical storage uses Argon2id password verification, encrypted profile/notes preferences and SQLite v2 encrypted health measurement payloads. See [Security and product owner handover](SECURITY_AND_PRODUCT_OWNER.md) for the actual layout, migration and verification checklist.

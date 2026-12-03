@@ -46,6 +46,8 @@
             android:layout_weight="1"
             android:hint="@string/enter_password"
             android:id="@+id/signup_password"
+            android:inputType="textPassword"
+            android:saveEnabled="false"
             android:layout_marginLeft="10dp" />
     </LinearLayout>
     <Button

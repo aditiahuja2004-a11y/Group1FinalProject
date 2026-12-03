@@ -39,6 +39,7 @@ public class NotesActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!AccountStore.requireSession(this)) return;
         setContentView(R.layout.activity_notes);
 
         noteInput = findViewById(R.id.note_input);
@@ -66,14 +67,15 @@ public class NotesActivity extends AppCompatActivity {
                     editingIndex = -1;
                     noteInput.setText("");
                 }
-                saveNotes();
+                if (!saveNotes()) return;
                 refreshList();
                 Toast.makeText(NotesActivity.this, "Note deleted", Toast.LENGTH_SHORT).show();
             }
         });
         notesList.setAdapter(adapter);
 
-        loadNotes();
+        try { loadNotes(); }
+        catch (RuntimeException e) { Toast.makeText(this, "Could not open secure notes", Toast.LENGTH_LONG).show(); finish(); return; }
         refreshList();
 
         saveButton.setOnClickListener(v -> {
@@ -103,7 +105,7 @@ public class NotesActivity extends AppCompatActivity {
                 Toast.makeText(NotesActivity.this, "Could not save the note", Toast.LENGTH_SHORT).show();
                 return;
             }
-            saveNotes();
+            if (!saveNotes()) return;
             refreshList();
             editingIndex = -1;
             noteInput.setText("");
@@ -128,17 +130,25 @@ public class NotesActivity extends AppCompatActivity {
 
     private void loadNotes() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String json = prefs.getString(NOTES_KEY, "[]");
-        try {
-            notesArray = new JSONArray(json);
-        } catch (JSONException e) {
-            notesArray = new JSONArray();
+        String encrypted = prefs.getString("notes_encrypted", null);
+        String json = encrypted == null ? prefs.getString(NOTES_KEY, "[]") : SecureData.decrypt(encrypted, "notes");
+        try { notesArray = new JSONArray(json); }
+        catch (JSONException e) { throw new IllegalStateException("Invalid saved notes", e); }
+        if (encrypted == null && prefs.contains(NOTES_KEY)) {
+            if (!saveNotes()) throw new IllegalStateException("Notes migration failed");
         }
     }
 
-    private void saveNotes() {
+    private boolean saveNotes() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        prefs.edit().putString(NOTES_KEY, notesArray.toString()).apply();
+        try {
+            if (!prefs.edit().putString("notes_encrypted", SecureData.encrypt(notesArray.toString(), "notes"))
+                    .remove(NOTES_KEY).commit()) throw new IllegalStateException("Notes commit failed");
+            return true;
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Could not save secure notes; reopen to retry", Toast.LENGTH_LONG).show();
+            finish(); return false;
+        }
     }
 
     private void refreshList() {
