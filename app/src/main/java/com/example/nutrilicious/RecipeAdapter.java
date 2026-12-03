@@ -35,11 +35,16 @@ public class RecipeAdapter extends RecyclerView.Adapter<RecipeAdapter.ViewHolder
         holder.recipeName.setText(recipe.getName());
         holder.recipeDuration.setText("Duration: " + recipe.getDuration());
 
+        String ingredients = recipe.getIngredients();
+        holder.recipeIngredients.setText("Ingredients: " +
+                (ingredients == null || ingredients.trim().isEmpty()
+                        ? "Not available yet" : ingredients));
+
         // Fallback: show a clear message if the instructions are missing
         if (recipe.getSteps() == null || recipe.getSteps().trim().isEmpty()) {
             holder.recipeSteps.setText("Preparation instructions are not available for this recipe yet.");
         } else {
-            holder.recipeSteps.setText(recipe.getSteps());
+            holder.recipeSteps.setText("Preparation instructions:\n" + recipe.getSteps());
         }
 
         // Fallback: show a clear message if there is no video link
@@ -64,12 +69,13 @@ public class RecipeAdapter extends RecyclerView.Adapter<RecipeAdapter.ViewHolder
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
-        TextView recipeName, recipeDuration, recipeSteps, recipeVideoLink;
+        TextView recipeName, recipeDuration, recipeIngredients, recipeSteps, recipeVideoLink;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             recipeName = itemView.findViewById(R.id.recipe_name);
             recipeDuration = itemView.findViewById(R.id.recipe_duration);
+            recipeIngredients = itemView.findViewById(R.id.recipe_ingredients);
             recipeSteps = itemView.findViewById(R.id.recipe_steps);
             recipeVideoLink = itemView.findViewById(R.id.recipe_video_link);
         }
